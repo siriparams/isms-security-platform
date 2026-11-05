@@ -503,6 +503,47 @@ foreach ($product in @($securityProducts)) {
     }
 }
 $edrPresent = ($antivirus.Count -gt 0)
+
+# ------------------------------------------------------------
+# ANTIVIRUS SIGNATURE UPDATE POLICY: 7 DAYS
+# Microsoft Defender signature freshness evidence.
+# If Defender status cannot be queried, leave the result UNKNOWN.
+# ------------------------------------------------------------
+$antivirusUpdatePolicy = [ordered]@{
+    Policy_ID = "AV-UPDATE-007"
+    Maximum_Age_Days = 7
+    Last_Signature_Update = $null
+    Signature_Age_Days = $null
+    Status = "UNKNOWN"
+    EvidenceAvailable = $false
+    Product = "Microsoft Defender"
+}
+
+try {
+    $defenderStatus = Get-MpComputerStatus -ErrorAction Stop
+    $lastUpdated = $defenderStatus.AntivirusSignatureLastUpdated
+
+    if ($null -ne $lastUpdated -and $lastUpdated -is [datetime]) {
+        $ageDays = ((Get-Date) - $lastUpdated).TotalDays
+
+        $antivirusUpdatePolicy.Last_Signature_Update =
+            $lastUpdated.ToUniversalTime().ToString("o")
+        $antivirusUpdatePolicy.Signature_Age_Days =
+            [math]::Round($ageDays, 2)
+        $antivirusUpdatePolicy.EvidenceAvailable = $true
+
+        if ($ageDays -ge 0 -and $ageDays -le 7) {
+            $antivirusUpdatePolicy.Status = "PASS"
+        }
+        else {
+            $antivirusUpdatePolicy.Status = "FAIL"
+        }
+    }
+}
+catch {
+    Write-Warning "Unable to collect Microsoft Defender signature update date: $($_.Exception.Message)"
+}
+
 # ------------------------------------------------------------
 # WINDOWS UPDATE
 # ------------------------------------------------------------
@@ -766,6 +807,7 @@ catch {
 $securityPosture = [ordered]@{
     Firewall = $firewallProfiles
     Antivirus_EDR = $antivirus
+    Antivirus_Update_Policy = $antivirusUpdatePolicy
     EDR_Present = $edrPresent
     Update_Status = $updateStatus
     Encryption = $encryption

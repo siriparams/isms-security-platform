@@ -333,6 +333,47 @@ export class Audit implements OnInit {
       'HIGH',
       'Endpoint antivirus / EDR information collected.'
     );
+    // ===================================================
+    // ANTIVIRUS SIGNATURE UPDATE POLICY: 7 DAYS
+    // ===================================================
+    const antivirusUpdatePolicy = this.findValue(
+      security,
+      [
+        'Antivirus_Update_Policy',
+        'antivirus_update_policy'
+      ]
+    );
+
+    const avPolicy: any =
+      antivirusUpdatePolicy && typeof antivirusUpdatePolicy === 'object'
+        ? antivirusUpdatePolicy
+        : {};
+
+    const avUpdateStatus = avPolicy.Status ?? avPolicy.status;
+    const avUpdateDate =
+      avPolicy.Last_Signature_Update ?? avPolicy.last_signature_update;
+    const avUpdateAge =
+      avPolicy.Signature_Age_Days ?? avPolicy.signature_age_days;
+    const avEvidenceAvailable =
+      avPolicy.EvidenceAvailable ?? avPolicy.evidence_available;
+
+    addCheck(
+      25,
+      'Antivirus Signature Updated Within 7 Days',
+      'Endpoint Protection',
+      'Antivirus signatures updated within the last 7 days',
+      avEvidenceAvailable === true
+        ? `Last update: ${this.cleanValue(avUpdateDate)}; Age: ${this.cleanValue(avUpdateAge)} days`
+        : 'Signature update date unavailable',
+      avEvidenceAvailable === true && avUpdateStatus === 'PASS'
+        ? 'PASS'
+        : avEvidenceAvailable === true && avUpdateStatus === 'FAIL'
+          ? 'FAIL'
+          : 'MANUAL REVIEW',
+      'HIGH',
+      'Policy AV-UPDATE-007: antivirus signature age must be no more than 7 days. Missing evidence requires manual review.'
+    );
+
     const edr =
       this.findValue(
         security,
