@@ -7,6 +7,4 @@ A centralized platform for managing information security assets, risks, audits, 
 
 **Framework:** NIST CSF 2.0
 
-**Author:** Siri Paramathma
-
 **Status:** Under Development
