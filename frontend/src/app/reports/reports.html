@@ -1,0 +1,179 @@
+<div class="reports-shell">
+  <aside class="reports-sidebar">
+    <div class="reports-brand">
+      <div class="reports-logo">ISMS</div>
+      <div><strong>Information Security</strong><span>Management & Reporting</span></div>
+    </div>
+
+    <nav class="reports-nav">
+      <a routerLink="/home" routerLinkActive="active">Home</a>
+      <a routerLink="/inventory" routerLinkActive="active">Asset Inventory</a>
+      <a routerLink="/audit" routerLinkActive="active">Audit</a>
+      <a routerLink="/findings" routerLinkActive="active">Findings & CAPA</a>
+      <a routerLink="/reports" routerLinkActive="active">Reports</a>
+    </nav>
+
+    <div class="reports-sidebar-bottom">
+      <button type="button" (click)="logout()">Logout</button>
+    </div>
+  </aside>
+
+  <main class="reports-main">
+    <header class="reports-header">
+      <div>
+        <p>Security Operations / Reports</p>
+        <h1>Reports & Analytics</h1>
+        <span>System inventory, audit activity, severity alerts and feature-level results.</span>
+      </div>
+      <div class="reports-user">Welcome, {{ username }}</div>
+    </header>
+
+    <section class="reports-content">
+      <div class="reports-toolbar">
+        <div class="date-filter">
+          <label>From <input type="date" [(ngModel)]="fromDate" [max]="toDate || null"></label>
+          <label>To <input type="date" [(ngModel)]="toDate" [min]="fromDate || null"></label>
+          <button type="button" class="primary-button" (click)="loadReports()" [disabled]="loading">Apply dates</button>
+          <button type="button" class="light-button" (click)="resetDateFilter()" [disabled]="loading">All time</button>
+        </div>
+        <div class="report-actions">
+          <button type="button" class="light-button" (click)="loadReports()" [disabled]="loading">↻ Refresh</button>
+          <button type="button" class="primary-button" (click)="exportCsv()" [disabled]="loading">Export CSV</button>
+        </div>
+      </div>
+
+      <p class="report-period">{{ fromDate || 'All available dates' }} <span *ngIf="toDate">to {{ toDate }}</span><span *ngIf="lastUpdated"> · Updated {{ lastUpdated }}</span></p>
+      <div class="report-error" *ngIf="error">{{ error }}</div>
+      <div class="report-loading" *ngIf="loading">Loading report data from PostgreSQL...</div>
+
+      <ng-container *ngIf="!loading && !error">
+        <div class="metric-grid">
+          <article class="metric-card">
+            <span>Total systems</span><strong>{{ report.systems.total }}</strong>
+            <small>{{ report.systems.windows }} Windows · {{ report.systems.linux }} Linux · {{ report.systems.other }} Other</small>
+          </article>
+          <article class="metric-card">
+            <span>Total audits</span><strong>{{ report.audits.total }}</strong>
+            <small>{{ report.audits.assets_audited }} unique systems audited</small>
+          </article>
+          <article class="metric-card">
+            <span>Failed checks</span><strong class="danger-text">{{ report.audits.checks_failed }}</strong>
+            <small>{{ report.audits.checks_passed }} passed · {{ report.audits.checks_not_assessed }} not assessed</small>
+          </article>
+          <article class="metric-card">
+            <span>High / Critical findings</span><strong class="warning-text">{{ highCriticalCount }}</strong>
+            <small>Failed audit checks by severity</small>
+          </article>
+        </div>
+
+        <div class="report-grid two-columns">
+          <section class="report-panel">
+            <div class="panel-heading"><div><h2>System inventory</h2><p>Registered systems by operating system</p></div></div>
+            <div class="split-stats">
+              <div><strong>{{ report.systems.windows }}</strong><span>Windows</span></div>
+              <div><strong>{{ report.systems.linux }}</strong><span>Linux</span></div>
+              <div><strong>{{ report.systems.other }}</strong><span>Other / Unknown</span></div>
+            </div>
+            <div class="mini-table" *ngIf="report.os_distribution.length; else noOsData">
+              <div class="mini-row" *ngFor="let item of report.os_distribution"><span>{{ item.label }}</span><strong>{{ item.count }}</strong></div>
+            </div>
+            <ng-template #noOsData><p class="empty-note">No registered systems found.</p></ng-template>
+          </section>
+
+          <section class="report-panel">
+            <div class="panel-heading"><div><h2>Audit summary</h2><p>Audit outcomes for the selected period</p></div></div>
+            <div class="audit-status-list">
+              <div><span class="status-dot pass"></span><span>Passed audits</span><strong>{{ report.audits.passed }}</strong></div>
+              <div><span class="status-dot fail"></span><span>Failed audits</span><strong>{{ report.audits.failed }}</strong></div>
+              <div><span class="status-dot mixed"></span><span>Mixed / Other</span><strong>{{ report.audits.mixed }}</strong></div>
+            </div>
+            <div class="check-total"><span>Individual checks</span><strong>{{ report.audits.checks_passed + report.audits.checks_failed + report.audits.checks_not_assessed }}</strong></div>
+          </section>
+        </div>
+
+        <section class="report-panel parameter-panel">
+          <div class="panel-heading"><div><h2>System parameter storage</h2><p>Number of systems with data stored for each collected parameter group</p></div></div>
+          <div class="bar-list" *ngIf="report.parameter_storage.length; else noParameterData">
+            <div class="bar-row" *ngFor="let item of report.parameter_storage">
+              <div class="bar-label"><span>{{ item.label }}</span><strong>{{ item.count }} / {{ report.systems.total }}</strong></div>
+              <div class="bar-track"><div class="bar-fill parameter-fill" [style.width.%]="barWidth(item.count, maxParameterCount)"></div></div>
+            </div>
+          </div>
+          <ng-template #noParameterData><p class="empty-note">No asset parameter data is available.</p></ng-template>
+        </section>
+
+        <div class="report-grid two-columns">
+          <section class="report-panel">
+            <div class="panel-heading"><div><h2>Severity alerts</h2><p>Failed audit checks grouped by severity</p></div></div>
+            <div class="bar-list" *ngIf="report.severity_alerts.length; else noSeverityData">
+              <div class="bar-row" *ngFor="let item of report.severity_alerts">
+                <div class="bar-label"><span>{{ item.label }}</span><strong>{{ item.count }}</strong></div>
+                <div class="bar-track"><div class="bar-fill severity-fill" [class]="'bar-fill severity-fill ' + item.label.toLowerCase()" [style.width.%]="barWidth(item.count, maxSeverityCount)"></div></div>
+              </div>
+            </div>
+            <ng-template #noSeverityData><p class="empty-note">No failed audit checks are recorded for this period.</p></ng-template>
+            <p class="small-note">This chart counts failed checks. Endpoint connectivity alerts are listed separately in the CSV report's source data only when exposed by the backend.</p>
+          </section>
+
+          <section class="report-panel">
+            <div class="panel-heading"><div><h2>Endpoint alerts</h2><p>Current agent / device alert state</p></div></div>
+            <div class="mini-table" *ngIf="report.endpoint_alerts.length; else noEndpointAlerts">
+              <div class="mini-row" *ngFor="let item of report.endpoint_alerts"><span>{{ item.label }}</span><strong>{{ item.count }}</strong></div>
+            </div>
+            <ng-template #noEndpointAlerts><p class="empty-note">No endpoint alerts are currently recorded.</p></ng-template>
+          </section>
+        </div>
+
+        <section class="report-panel">
+          <div class="panel-heading"><div><h2>Time-based audit report</h2><p>Number of audits over time for the selected date range</p></div></div>
+          <div class="trend-list" *ngIf="report.audit_trend.length; else noTrendData">
+            <div class="trend-row" *ngFor="let item of report.audit_trend">
+              <span class="trend-date">{{ item.period | date:'mediumDate' }}</span>
+              <div class="trend-track"><div class="trend-fill" [style.width.%]="barWidth(item.total_audits, maxTrendCount)"></div></div>
+              <strong>{{ item.total_audits }}</strong>
+              <small>{{ item.passed_audits }} pass · {{ item.failed_audits }} fail</small>
+            </div>
+          </div>
+          <ng-template #noTrendData><p class="empty-note">No audit history is available for this period.</p></ng-template>
+        </section>
+
+        <section class="report-panel">
+          <div class="panel-heading feature-heading">
+            <div><h2>Feature-based report</h2><p>Audit checks grouped by security feature / category</p></div>
+            <label>Feature <select [(ngModel)]="selectedFeature"><option value="ALL">All features</option><option *ngFor="let feature of featureOptions" [value]="feature">{{ feature }}</option></select></label>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Feature</th><th>Total checks</th><th>Passed</th><th>Failed</th><th>Not assessed</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let item of visibleFeatures">
+                  <td>{{ item.feature }}</td><td>{{ item.total_checks }}</td><td class="success-text">{{ item.passed }}</td><td class="danger-text">{{ item.failed }}</td><td>{{ item.not_assessed }}</td>
+                </tr>
+                <tr *ngIf="visibleFeatures.length === 0"><td colspan="5" class="empty-cell">No feature results for the selected period.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="report-panel">
+          <div class="panel-heading"><div><h2>Recent audits</h2><p>Latest audit records in the selected period</p></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>System</th><th>Operating system</th><th>Status</th><th>Passed</th><th>Failed</th><th>Total checks</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let audit of report.recent_audits">
+                  <td>{{ audit.audit_timestamp | date:'medium' }}</td><td>{{ audit.hostname || ('Asset ' + audit.asset_id) }}</td><td>{{ audit.operating_system || 'Unknown' }}</td>
+                  <td><span class="table-status" [class.failed]="audit.status.toUpperCase().includes('FAIL')" [class.passed]="audit.status.toUpperCase().includes('PASS')">{{ audit.status || 'Unknown' }}</span></td>
+                  <td>{{ audit.passed_count }}</td><td>{{ audit.failed_count }}</td><td>{{ audit.total_checks }}</td>
+                </tr>
+                <tr *ngIf="report.recent_audits.length === 0"><td colspan="7" class="empty-cell">No audit records found.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <p class="report-footnote">Reports are calculated from records stored in PostgreSQL. The system inventory reflects currently registered assets; audit, severity, feature and time-based figures use the selected audit date range.</p>
+      </ng-container>
+    </section>
+  </main>
+</div>

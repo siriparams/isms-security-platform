@@ -1,279 +1,140 @@
-<div class="layout">
-
+<div class="dashboard-shell">
   <aside class="sidebar">
-
     <div class="brand">
-
-      <div class="brand-logo">
-        ISMS
-      </div>
-
-      <div>
+      <div class="brand-logo">ISMS</div>
+      <div class="brand-copy">
         <strong>Information Security</strong>
-        <span>Management & Reporting</span>
+        <span>Management &amp; Reporting</span>
       </div>
-
     </div>
 
-
-    <nav>
-
-      <a
-        routerLink="/home"
-        routerLinkActive="active"
-      >
-        Home
+    <div class="nav-caption">WORKSPACE</div>
+    <nav class="side-nav">
+      <a routerLink="/home" class="active">
+        <span class="nav-icon">⌂</span><span>Dashboard</span>
       </a>
-
-      <a
-        routerLink="/inventory"
-        routerLinkActive="active"
-      >
-        Asset Inventory
+      <a routerLink="/inventory">
+        <span class="nav-icon">▦</span><span>Asset Inventory</span>
       </a>
-      <a
-        routerLink="/audit"
-        routerLinkActive="active"
-      >
-        Audit
+      <a routerLink="/audit">
+        <span class="nav-icon">✓</span><span>Audit Workspace</span>
       </a>
-
-      <a
-        routerLink="/findings"
-        routerLinkActive="active"
-      >
-        Findings & CAPA
+      <a routerLink="/findings">
+        <span class="nav-icon">⚑</span><span>Findings &amp; CAPA</span>
       </a>
-
-      <a>
-        Reports
+      <a routerLink="/reports">
+        <span class="nav-icon">▤</span><span>Reports</span>
       </a>
-
     </nav>
 
-
-    <div class="bottom-nav">
-
-      <a>
-        Settings
-      </a>
-
-      <a
-        class="logout-link"
-        (click)="logout()"
-      >
-        Logout
-      </a>
-
+    <div class="sidebar-bottom">
+      <div class="sidebar-note">
+        <span class="live-indicator"></span>
+        <div><strong>Monitoring active</strong><small>Refreshes every 30 seconds</small></div>
+      </div>
+      <button type="button" class="logout-button" (click)="logout()">
+        <span class="nav-icon">↪</span><span>Log out</span>
+      </button>
     </div>
-
   </aside>
 
-
-  <main class="main">
-
-    <header>
-
+  <main class="dashboard-main">
+    <header class="topbar">
       <div>
-
-        <p class="breadcrumb">
-          Security Operations / Home
-        </p>
-
-        <h1>
-          Information Security Management System
-        </h1>
-
+        <p class="eyebrow">SECURITY OPERATIONS / OVERVIEW</p>
+        <h1>ISMS Dashboard</h1>
       </div>
-
-
-      <div class="user-area">
-
-        <span>
-          Welcome, {{ username }}
-        </span>
-
-        <button
-          type="button"
-          (click)="logout()"
-        >
-          Logout
-        </button>
-
+      <div class="user-chip">
+        <span class="user-avatar">{{ username ? username.charAt(0).toUpperCase() : 'U' }}</span>
+        <span><small>Signed in as</small><strong>{{ username }}</strong></span>
       </div>
-
     </header>
 
-
-    <section class="content">
-
-      <h2>
-        Security Overview
-      </h2>
-
-      <p class="description">
-        Centralized information security management and reporting platform.
-      </p>
-
-
-      <!-- ================================================= -->
-      <!-- SECURITY ALERTS -->
-      <!-- ================================================= -->
-
-      <div class="alerts-section">
-
-        <div class="alerts-header">
-
-          <div>
-
-            <h2>
-              Security Alerts
-            </h2>
-
-            <p>
-              Real-time monitoring alerts from connected endpoint agents.
-            </p>
-
-          </div>
-
-
-          <div
-            class="alert-count"
-            [class.alert-count-danger]="getActiveAlerts().length > 0"
-          >
-            {{ getActiveAlerts().length }} Active
-          </div>
-
+    <section class="dashboard-content">
+      <div class="welcome-row">
+        <div>
+          <h2>Welcome!</h2>
+          <p>Here's the current overview of your monitored systems.</p>
         </div>
-
-
-        <!-- NO ALERTS -->
-
-        <div
-          class="no-alerts"
-          *ngIf="getActiveAlerts().length === 0"
-        >
-
-          <div class="alert-icon success">
-            ✓
-          </div>
-
-          <div>
-
-            <strong>
-              No active alerts
-            </strong>
-
-            <p>
-              All monitored endpoint agents are responding normally.
-            </p>
-
-          </div>
-
-        </div>
-
-
-        <!-- ACTIVE ALERTS -->
-
-        <div
-          class="alert-list"
-          *ngIf="getActiveAlerts().length > 0"
-        >
-
-          <div
-            class="alert-item"
-            *ngFor="let asset of getActiveAlerts()"
-          >
-
-            <div class="alert-icon warning">
-              !
-            </div>
-
-
-            <div class="alert-details">
-
-              <strong>
-                {{ asset.alert_status }}
-              </strong>
-
-              <span>
-                {{ asset.hostname || 'Unknown Device' }}
-              </span>
-
-              <small>
-                Last check-in:
-                {{ getLastCheckIn(asset) }}
-              </small>
-
-            </div>
-
-
-            <div class="alert-status">
-
-              {{ getAgentStatus(asset) }}
-
-            </div>
-
-          </div>
-
-        </div>
-
+        <div class="refresh-label"><span class="live-indicator"></span> Live system overview</div>
       </div>
 
-
-      <!-- ================================================= -->
-      <!-- EXISTING CARDS -->
-      <!-- ================================================= -->
-
-      <div class="cards">
-
-        <div class="card">
-
-          <h3>
-            Asset Management
-          </h3>
-
-          <p>
-            Discover and manage system assets collected by the ISMS agents.
-          </p>
-
-        </div>
-
-
-        <div class="card">
-
-        </div>
-
-
-        <div class="card">
-
-          <h3>
-            Audit Management
-          </h3>
-
-          <p>
-            Track endpoint audits and security compliance activities.
-          </p>
-
-        </div>
-
-
-        <div class="card">
-
-          <h3>
-            Security Reporting
-          </h3>
-
-          <p>
-            View security information and management reports.
-          </p>
-
-        </div>
-
+      <div class="metric-grid">
+        <article class="metric-card metric-primary">
+          <div class="metric-top"><span class="metric-icon">▦</span><span class="metric-label">REGISTERED SYSTEMS</span></div>
+          <strong class="metric-value">{{ totalAssets }}</strong>
+          <span class="metric-foot">All discovered endpoints</span>
+        </article>
+        <article class="metric-card">
+          <div class="metric-top"><span class="metric-icon windows-icon">⊞</span><span class="metric-label">WINDOWS SYSTEMS</span></div>
+          <strong class="metric-value">{{ windowsAssets }}</strong>
+          <span class="metric-foot">Windows endpoints detected</span>
+        </article>
+        <article class="metric-card">
+          <div class="metric-top"><span class="metric-icon online-icon">●</span><span class="metric-label">ONLINE SYSTEMS</span></div>
+          <strong class="metric-value">{{ onlineAssets }}</strong>
+          <span class="metric-foot">Currently reporting online</span>
+        </article>
+        <article class="metric-card" [class.metric-alert-active]="getActiveAlerts().length > 0">
+          <div class="metric-top"><span class="metric-icon alert-icon">!</span><span class="metric-label">ACTIVE ALERTS</span></div>
+          <strong class="metric-value">{{ getActiveAlerts().length }}</strong>
+          <span class="metric-foot">Endpoint status notifications</span>
+        </article>
       </div>
 
+      <div class="section-heading">
+        <div><p class="eyebrow">CURRENT STATUS</p><h2>Security alerts</h2></div>
+        <span class="alert-total" [class.alert-total-active]="getActiveAlerts().length > 0">{{ getActiveAlerts().length }} active</span>
+      </div>
+
+      <section class="alerts-panel">
+        <div class="no-alerts" *ngIf="getActiveAlerts().length === 0">
+          <span class="success-mark">✓</span>
+          <div><strong>All clear</strong><p>No active endpoint alerts have been reported.</p></div>
+        </div>
+
+        <div class="alert-list" *ngIf="getActiveAlerts().length > 0">
+          <article class="alert-row" *ngFor="let asset of getActiveAlerts()">
+            <span class="alert-symbol">!</span>
+            <div class="alert-main">
+              <strong>{{ asset.alert_status }}</strong>
+              <span>{{ asset.hostname || 'Unknown device' }}</span>
+              <small>Last check-in: {{ getLastCheckIn(asset) }}</small>
+            </div>
+            <span class="device-state">{{ getAgentStatus(asset) }}</span>
+          </article>
+        </div>
+      </section>
+
+      <div class="section-heading shortcuts-heading">
+        <div><p class="eyebrow">QUICK ACCESS</p><h2>Workspace</h2></div>
+        <span class="section-hint">Go directly to a module</span>
+      </div>
+
+      <div class="shortcut-grid">
+        <a class="shortcut-card" routerLink="/inventory">
+          <span class="shortcut-icon assets-icon">▦</span>
+          <span class="shortcut-copy"><strong>Asset Inventory</strong><small>View discovered systems and endpoint details.</small></span>
+          <span class="shortcut-arrow">→</span>
+        </a>
+        <a class="shortcut-card" routerLink="/audit">
+          <span class="shortcut-icon audit-icon">✓</span>
+          <span class="shortcut-copy"><strong>Audit Workspace</strong><small>Review endpoint checks and audit results.</small></span>
+          <span class="shortcut-arrow">→</span>
+        </a>
+        <a class="shortcut-card" routerLink="/findings">
+          <span class="shortcut-icon findings-icon">⚑</span>
+          <span class="shortcut-copy"><strong>Findings &amp; CAPA</strong><small>Track issues, corrective and preventive actions.</small></span>
+          <span class="shortcut-arrow">→</span>
+        </a>
+        <a class="shortcut-card" routerLink="/reports">
+          <span class="shortcut-icon reports-icon">▤</span>
+          <span class="shortcut-copy"><strong>Reports</strong><small>Explore system, audit and security summaries.</small></span>
+          <span class="shortcut-arrow">→</span>
+        </a>
+      </div>
+
+      <p class="dashboard-footer">ISMS · Information Security Management &amp; Reporting</p>
     </section>
-
   </main>
-
 </div>

@@ -1103,6 +1103,228 @@ def save_capa_records():
             conn.close()
 
 # =========================================================
+# REPORTS & ANALYTICS
+# =========================================================
+@app.route("/reports/summary", methods=["GET"])
+@token_required
+def get_reports_summary():
+    """Return inventory, audit, severity, feature and time-based reports."""
+    conn = None
+    cur = None
+    try:
+        from_value = request.args.get("from")
+        to_value = request.args.get("to")
+        date_from = datetime.date.fromisoformat(from_value) if from_value else None
+        date_to = datetime.date.fromisoformat(to_value) if to_value else None
+        if date_from and date_to and date_from > date_to:
+            return jsonify({"success": False, "message": "The From date must be on or before the To date."}), 400
+
+        conn = get_db_connection()
+        cur = conn.cursor()
+
+        # Current system inventory and operating-system distribution.
+        cur.execute("""
+            SELECT
+                COUNT(*) AS total,
+                COUNT(*) FILTER (WHERE LOWER(COALESCE(platform, operating_system->>'Platform', operating_system->>'platform', operating_system->>'Edition', operating_system->>'ProductName', '')) LIKE '%windows%') AS windows_count,
+                COUNT(*) FILTER (WHERE LOWER(COALESCE(platform, operating_system->>'Platform', operating_system->>'platform', operating_system->>'Edition', operating_system->>'ProductName', '')) LIKE '%linux%' OR LOWER(COALESCE(platform, operating_system->>'Edition', '')) LIKE '%ubuntu%') AS linux_count
+            FROM assets
+        """)
+        system_row = cur.fetchone()
+        system_total = int(system_row[0] or 0)
+        windows_count = int(system_row[1] or 0)
+        linux_count = int(system_row[2] or 0)
+        other_count = max(0, system_total - windows_count - linux_count)
+
+        cur.execute("""
+            SELECT COALESCE(
+                NULLIF(platform, ''),
+                NULLIF(operating_system->>'Edition', ''),
+                NULLIF(operating_system->>'ProductName', ''),
+                NULLIF(operating_system->>'Caption', ''),
+                NULLIF(operating_system->>'Name', ''),
+                'Unknown'
+            ) AS os_name,
+            COUNT(*)
+            FROM assets
+            GROUP BY 1
+            ORDER BY COUNT(*) DESC, os_name
+        """)
+        os_distribution = [{"label": str(row[0]), "count": int(row[1])} for row in cur.fetchall()]
+
+        # How many endpoint records contain each collected data group.
+        parameter_columns = [
+            ("Operating system", "operating_system"),
+            ("Hardware", "hardware"),
+            ("Network", "network"),
+            ("Software", "software"),
+            ("Management", "management"),
+            ("Security posture", "security_posture"),
+            ("User context", "user_context"),
+            ("Device identity", "device_identity"),
+            ("Host identity", "host_identity")
+        ]
+        parameter_storage = []
+        for label, column in parameter_columns:
+            # Column names come only from the fixed allow-list above.
+            cur.execute(f"""
+                SELECT COUNT(*) FROM assets
+                WHERE {column} IS NOT NULL
+                  AND {column} <> '{{}}'::jsonb
+                  AND {column} <> '[]'::jsonb
+            """)
+            parameter_storage.append({"label": label, "count": int(cur.fetchone()[0] or 0)})
+
+        # Date filter applies consistently to audit-driven reports.
+        audit_conditions = []
+        audit_params = []
+        if date_from:
+            audit_conditions.append("a.audit_timestamp >= %s::date")
+            audit_params.append(date_from)
+        if date_to:
+            audit_conditions.append("a.audit_timestamp < (%s::date + INTERVAL '1 day')")
+            audit_params.append(date_to)
+        where_sql = (" WHERE " + " AND ".join(audit_conditions)) if audit_conditions else ""
+
+        cur.execute(f"""
+            SELECT
+                COUNT(DISTINCT a.id),
+                COUNT(DISTINCT a.asset_id),
+                COUNT(*) FILTER (WHERE UPPER(COALESCE(a.status, '')) IN ('PASS', 'PASSED', 'SUCCESS', 'COMPLIANT')),
+                COUNT(*) FILTER (WHERE UPPER(COALESCE(a.status, '')) IN ('FAIL', 'FAILED', 'NON_COMPLIANT')),
+                COUNT(*) FILTER (WHERE UPPER(COALESCE(a.status, '')) NOT IN ('PASS', 'PASSED', 'SUCCESS', 'COMPLIANT', 'FAIL', 'FAILED', 'NON_COMPLIANT'))
+            FROM audits a
+            {where_sql}
+        """, audit_params)
+        audit_row = cur.fetchone()
+        audit_total = int(audit_row[0] or 0)
+        audited_assets = int(audit_row[1] or 0)
+        passed_audits = int(audit_row[2] or 0)
+        failed_audits = int(audit_row[3] or 0)
+        mixed_audits = int(audit_row[4] or 0)
+
+        cur.execute(f"""
+            SELECT
+                COUNT(*) FILTER (WHERE UPPER(COALESCE(c.status, '')) IN ('PASS', 'PASSED')),
+                COUNT(*) FILTER (WHERE UPPER(COALESCE(c.status, '')) IN ('FAIL', 'FAILED')),
+                COUNT(*) FILTER (WHERE UPPER(COALESCE(c.status, '')) NOT IN ('PASS', 'PASSED', 'FAIL', 'FAILED'))
+            FROM audit_checks c
+            JOIN audits a ON a.audit_id = c.audit_id
+            {where_sql}
+        """, audit_params)
+        check_row = cur.fetchone()
+        checks_passed = int(check_row[0] or 0)
+        checks_failed = int(check_row[1] or 0)
+        checks_not_assessed = int(check_row[2] or 0)
+
+        cur.execute(f"""
+            SELECT COALESCE(NULLIF(UPPER(TRIM(c.severity)), ''), 'UNSPECIFIED') AS severity, COUNT(*)
+            FROM audit_checks c
+            JOIN audits a ON a.audit_id = c.audit_id
+            {where_sql}{' AND ' if where_sql else ' WHERE '}UPPER(COALESCE(c.status, '')) IN ('FAIL', 'FAILED')
+            GROUP BY 1
+            ORDER BY CASE COALESCE(NULLIF(UPPER(TRIM(c.severity)), ''), 'UNSPECIFIED')
+                WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 WHEN 'LOW' THEN 4 ELSE 5 END
+        """, audit_params)
+        severity_alerts = [{"label": str(row[0]), "count": int(row[1])} for row in cur.fetchall()]
+
+        cur.execute("""
+            SELECT COALESCE(NULLIF(UPPER(TRIM(alert_status)), ''), 'NONE'), COUNT(*)
+            FROM assets
+            GROUP BY 1
+            ORDER BY COUNT(*) DESC
+        """)
+        endpoint_alerts = [{"label": str(row[0]), "count": int(row[1])} for row in cur.fetchall() if str(row[0]).upper() not in ("NONE", "NO_ALERT", "OK")]
+
+        cur.execute(f"""
+            SELECT
+                COALESCE(NULLIF(TRIM(c.category), ''), 'General') AS feature,
+                COUNT(*),
+                COUNT(*) FILTER (WHERE UPPER(COALESCE(c.status, '')) IN ('PASS', 'PASSED')),
+                COUNT(*) FILTER (WHERE UPPER(COALESCE(c.status, '')) IN ('FAIL', 'FAILED')),
+                COUNT(*) FILTER (WHERE UPPER(COALESCE(c.status, '')) NOT IN ('PASS', 'PASSED', 'FAIL', 'FAILED'))
+            FROM audit_checks c
+            JOIN audits a ON a.audit_id = c.audit_id
+            {where_sql}
+            GROUP BY 1
+            ORDER BY feature
+        """, audit_params)
+        feature_reports = [{
+            "feature": str(row[0]), "total_checks": int(row[1] or 0),
+            "passed": int(row[2] or 0), "failed": int(row[3] or 0),
+            "not_assessed": int(row[4] or 0)
+        } for row in cur.fetchall()]
+
+        cur.execute(f"""
+            SELECT
+                DATE(a.audit_timestamp) AS period,
+                COUNT(*) AS total_audits,
+                COUNT(*) FILTER (WHERE UPPER(COALESCE(a.status, '')) IN ('PASS', 'PASSED', 'SUCCESS', 'COMPLIANT')),
+                COUNT(*) FILTER (WHERE UPPER(COALESCE(a.status, '')) IN ('FAIL', 'FAILED', 'NON_COMPLIANT'))
+            FROM audits a
+            {where_sql}
+            GROUP BY DATE(a.audit_timestamp)
+            ORDER BY period DESC
+            LIMIT 60
+        """, audit_params)
+        audit_trend = [{
+            "period": row[0].isoformat() if row[0] else None,
+            "total_audits": int(row[1] or 0),
+            "passed_audits": int(row[2] or 0),
+            "failed_audits": int(row[3] or 0)
+        } for row in cur.fetchall()]
+        audit_trend.reverse()
+
+        cur.execute(f"""
+            SELECT a.audit_id, a.asset_id, COALESCE(a.hostname, ast.hostname, 'Unknown'),
+                   COALESCE(a.operating_system, ast.platform, 'Unknown'),
+                   a.audit_timestamp, COALESCE(a.status, 'Unknown'),
+                   COALESCE(a.passed_count, 0), COALESCE(a.failed_count, 0),
+                   COALESCE(a.total_checks, 0)
+            FROM audits a
+            LEFT JOIN assets ast ON ast.id = a.asset_id
+            {where_sql}
+            ORDER BY a.audit_timestamp DESC NULLS LAST, a.id DESC
+            LIMIT 25
+        """, audit_params)
+        recent_audits = [{
+            "audit_id": row[0], "asset_id": row[1], "hostname": row[2],
+            "operating_system": row[3],
+            "audit_timestamp": row[4].isoformat() if row[4] else None,
+            "status": row[5], "passed_count": int(row[6] or 0),
+            "failed_count": int(row[7] or 0), "total_checks": int(row[8] or 0)
+        } for row in cur.fetchall()]
+
+        return jsonify({
+            "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "date_range": {"from": date_from.isoformat() if date_from else None, "to": date_to.isoformat() if date_to else None},
+            "systems": {"total": system_total, "windows": windows_count, "linux": linux_count, "other": other_count},
+            "os_distribution": os_distribution,
+            "parameter_storage": parameter_storage,
+            "audits": {
+                "total": audit_total, "assets_audited": audited_assets,
+                "passed": passed_audits, "failed": failed_audits, "mixed": mixed_audits,
+                "checks_passed": checks_passed, "checks_failed": checks_failed,
+                "checks_not_assessed": checks_not_assessed
+            },
+            "severity_alerts": severity_alerts,
+            "endpoint_alerts": endpoint_alerts,
+            "feature_reports": feature_reports,
+            "audit_trend": audit_trend,
+            "recent_audits": recent_audits
+        }), 200
+    except ValueError:
+        return jsonify({"success": False, "message": "Dates must use YYYY-MM-DD format."}), 400
+    except Exception as e:
+        print("Reports error:", str(e))
+        return jsonify({"success": False, "message": "Failed to generate reports", "error": str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+# =========================================================
 # DEVICE REACHABILITY
 # =========================================================
 def check_device_reachable(hostname):
