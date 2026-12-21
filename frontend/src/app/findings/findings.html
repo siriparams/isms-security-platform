@@ -22,7 +22,7 @@
       <div>
         <p>Security Operations / Findings & CAPA</p>
         <h1>Findings & CAPA</h1>
-        <span>Review failed audit checks and record the corrective action.</span>
+        <span>Review failed audit checks and record corrective and preventive actions.</span>
       </div>
       <div class="findings-user">Welcome, {{ username }}</div>
     </header>
@@ -70,11 +70,22 @@
         </div>
 
         <div class="capa-editor" *ngIf="finding.status !== 'RESOLVED'">
-          <label [for]="'action-' + finding.key">Corrective action / action taken</label>
-          <textarea [id]="'action-' + finding.key" rows="3"
-                    [(ngModel)]="finding.corrective_action"
-                    [ngModelOptions]="{standalone: true}"
-                    placeholder="Describe what will be done to fix this issue..."></textarea>
+          <div class="capa-action-field">
+            <label [for]="'corrective-' + finding.key">Corrective Action</label>
+            <textarea [id]="'corrective-' + finding.key" rows="3"
+                      [(ngModel)]="finding.corrective_action"
+                      [ngModelOptions]="{standalone: true}"
+                      placeholder="Describe how the existing issue will be corrected..."></textarea>
+          </div>
+
+          <div class="capa-action-field">
+            <label [for]="'preventive-' + finding.key">Preventive Action</label>
+            <textarea [id]="'preventive-' + finding.key" rows="3"
+                      [(ngModel)]="finding.preventive_action"
+                      [ngModelOptions]="{standalone: true}"
+                      placeholder="Describe what will prevent this issue from happening again..."></textarea>
+          </div>
+
           <div class="capa-controls">
             <label [for]="'status-' + finding.key">CAPA status</label>
             <select [id]="'status-' + finding.key" [(ngModel)]="finding.status"
@@ -89,11 +100,13 @@
         <div class="resolved-note" *ngIf="finding.status === 'RESOLVED'">
           <strong>Resolved by re-audit.</strong>
           The latest audit passed this check. Last checked: {{ finding.last_checked | date:'medium' }}
+          <p *ngIf="finding.corrective_action"><b>Corrective action:</b> {{ finding.corrective_action }}</p>
+          <p *ngIf="finding.preventive_action"><b>Preventive action:</b> {{ finding.preventive_action }}</p>
         </div>
       </article>
 
       <p class="storage-note" *ngIf="findings.length > 0">
-        Prototype note: CAPA entries are saved in this browser's local storage. They are not yet stored in PostgreSQL.
+        CAPA records are synchronized with PostgreSQL when the backend is available. A browser copy is also kept as a local backup.
       </p>
     </section>
   </main>

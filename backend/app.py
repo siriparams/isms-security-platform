@@ -159,6 +159,35 @@ def initialize_database():
             )
         """)
         # -------------------------------------------------
+        # FINDINGS AND CORRECTIVE / PREVENTIVE ACTIONS (CAPA)
+        # -------------------------------------------------
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS findings_capa (
+                id SERIAL PRIMARY KEY,
+                finding_key TEXT UNIQUE NOT NULL,
+                asset_id INTEGER,
+                hostname TEXT,
+                check_id TEXT,
+                check_name TEXT,
+                category TEXT,
+                expected_value TEXT,
+                observed_value TEXT,
+                severity TEXT,
+                evidence TEXT,
+                audit_id TEXT,
+                last_audit_status TEXT,
+                corrective_action TEXT NOT NULL DEFAULT '',
+                preventive_action TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'OPEN',
+                last_checked TIMESTAMP WITH TIME ZONE,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT findings_capa_status_check
+                    CHECK (status IN ('OPEN', 'IN_PROGRESS', 'RESOLVED'))
+            )
+        """)
+
+        # -------------------------------------------------
         # CREATE ADMIN USER IF NOT PRESENT
         # -------------------------------------------------
         cur.execute(
@@ -920,6 +949,159 @@ def get_latest_audit(asset_id):
             "error":
                 str(e)
         }), 500
+# =========================================================
+# FINDINGS AND CAPA (CORRECTIVE + PREVENTIVE ACTIONS)
+# =========================================================
+@app.route("/capa", methods=["GET"])
+@token_required
+def get_capa_records():
+    """Return the signed-in user's CAPA records.
+
+    The current prototype has a single admin login, so records are shared
+    within this ISMS instance. Authentication is still required.
+    """
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT
+                finding_key, asset_id, hostname, check_id, check_name,
+                category, expected_value, observed_value, severity, evidence,
+                audit_id, last_audit_status, corrective_action,
+                preventive_action, status, last_checked
+            FROM findings_capa
+            ORDER BY
+                CASE status
+                    WHEN 'OPEN' THEN 1
+                    WHEN 'IN_PROGRESS' THEN 2
+                    ELSE 3
+                END, hostname, check_id
+        """)
+        rows = cur.fetchall()
+        records = []
+        for row in rows:
+            records.append({
+                "key": row[0],
+                "asset_id": row[1],
+                "hostname": row[2] or "Unknown asset",
+                "check_id": row[3] or "",
+                "check_name": row[4] or "",
+                "category": row[5] or "General",
+                "expected_value": row[6] or "Not specified",
+                "observed_value": row[7] or "Not collected",
+                "severity": row[8] or "Not specified",
+                "evidence": row[9] or "",
+                "audit_id": row[10] or "",
+                "last_audit_status": row[11] or "",
+                "corrective_action": row[12] or "",
+                "preventive_action": row[13] or "",
+                "status": row[14] or "OPEN",
+                "last_checked": row[15].isoformat() if row[15] else None
+            })
+        return jsonify(records), 200
+    except Exception as e:
+        print("Get CAPA error:", str(e))
+        return jsonify({
+            "success": False,
+            "message": "Failed to retrieve CAPA records",
+            "error": str(e)
+        }), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+
+@app.route("/capa", methods=["POST"])
+@token_required
+def save_capa_records():
+    """Create or update one or more CAPA records."""
+    conn = None
+    cur = None
+    try:
+        payload = request.get_json(silent=True) or {}
+        records = payload.get("findings", [])
+        if not isinstance(records, list):
+            return jsonify({"success": False, "message": "findings must be a list"}), 400
+
+        conn = get_db_connection()
+        cur = conn.cursor()
+        saved_count = 0
+        for item in records:
+            if not isinstance(item, dict):
+                continue
+            finding_key = str(item.get("key") or item.get("finding_key") or "").strip()
+            corrective_action = str(item.get("corrective_action") or "").strip()
+            preventive_action = str(item.get("preventive_action") or "").strip()
+            status = str(item.get("status") or "OPEN").upper()
+
+            if not finding_key:
+                continue
+            if status not in ("OPEN", "IN_PROGRESS", "RESOLVED"):
+                status = "OPEN"
+
+            cur.execute("""
+                INSERT INTO findings_capa (
+                    finding_key, asset_id, hostname, check_id, check_name,
+                    category, expected_value, observed_value, severity, evidence,
+                    audit_id, last_audit_status, corrective_action,
+                    preventive_action, status, last_checked, updated_at
+                ) VALUES (
+                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP
+                )
+                ON CONFLICT (finding_key) DO UPDATE SET
+                    asset_id = EXCLUDED.asset_id,
+                    hostname = EXCLUDED.hostname,
+                    check_id = EXCLUDED.check_id,
+                    check_name = EXCLUDED.check_name,
+                    category = EXCLUDED.category,
+                    expected_value = EXCLUDED.expected_value,
+                    observed_value = EXCLUDED.observed_value,
+                    severity = EXCLUDED.severity,
+                    evidence = EXCLUDED.evidence,
+                    audit_id = EXCLUDED.audit_id,
+                    last_audit_status = EXCLUDED.last_audit_status,
+                    corrective_action = EXCLUDED.corrective_action,
+                    preventive_action = EXCLUDED.preventive_action,
+                    status = EXCLUDED.status,
+                    last_checked = EXCLUDED.last_checked,
+                    updated_at = CURRENT_TIMESTAMP
+            """, (
+                finding_key, item.get("asset_id"), item.get("hostname"),
+                item.get("check_id"), item.get("check_name"),
+                item.get("category"), item.get("expected_value"),
+                item.get("observed_value"), item.get("severity"),
+                item.get("evidence"), item.get("audit_id"),
+                item.get("last_audit_status"), corrective_action,
+                preventive_action, status, item.get("last_checked")
+            ))
+            saved_count += 1
+
+        conn.commit()
+        return jsonify({
+            "success": True,
+            "message": "CAPA records saved successfully",
+            "saved_count": saved_count
+        }), 200
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        print("Save CAPA error:", str(e))
+        return jsonify({
+            "success": False,
+            "message": "Failed to save CAPA records",
+            "error": str(e)
+        }), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 # =========================================================
 # DEVICE REACHABILITY
 # =========================================================
