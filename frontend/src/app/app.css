@@ -1,15 +1,354 @@
-* {
-  box-sizing: border-box;
+/* Shared theme switch and app-wide dark theme overrides.
+   This stylesheet is global because App uses ViewEncapsulation.None. */
+
+app-root {
+  display: block;
+  min-height: 100vh;
 }
 
-html,
-body {
-  margin: 0;
-  padding: 0;
-  min-height: 100%;
-  font-family: Arial, Helvetica, sans-serif;
+.isms-theme-toggle {
+  position: fixed;
+  right: 22px;
+  bottom: 20px;
+  z-index: 99999;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 0 17px;
+  border: 1px solid #cbd7e3;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #173653;
+  box-shadow: 0 8px 24px rgba(12, 32, 54, .18);
+  font: 600 14px/1.2 "Segoe UI", Arial, sans-serif;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease, border-color .2s ease, transform .2s ease;
 }
 
-body {
-  background: #f4f7fb;
+.isms-theme-toggle:hover {
+  transform: translateY(-2px);
+  background: #f0f6fc;
+}
+
+.isms-theme-icon {
+  font-size: 19px;
+  line-height: 1;
+}
+
+/* Smooth transitions without changing layout. */
+body,
+body * {
+  transition-property: background-color, color, border-color, box-shadow;
+  transition-duration: .18s;
+  transition-timing-function: ease;
+}
+
+/* --------------------------- DARK THEME --------------------------- */
+body.isms-dark-theme {
+  background: #0b1422 !important;
+  color: #e5edf6 !important;
+  color-scheme: dark;
+}
+
+body.isms-dark-theme .layout,
+body.isms-dark-theme .app-shell,
+body.isms-dark-theme .dashboard-shell,
+body.isms-dark-theme .reports-shell,
+body.isms-dark-theme .findings-shell {
+  background: #0b1422 !important;
+  color: #e5edf6 !important;
+}
+
+body.isms-dark-theme .main,
+body.isms-dark-theme .main-content,
+body.isms-dark-theme .dashboard-main,
+body.isms-dark-theme .dashboard-content,
+body.isms-dark-theme .reports-main,
+body.isms-dark-theme .findings-main,
+body.isms-dark-theme .content,
+body.isms-dark-theme .audit-page,
+body.isms-dark-theme .page-content {
+  background: #0f1b2b !important;
+  color: #e5edf6 !important;
+}
+
+/* Keep navigation consistently dark in both themes. */
+body.isms-dark-theme .sidebar,
+body.isms-dark-theme .reports-sidebar,
+body.isms-dark-theme .findings-sidebar {
+  background: #071a2d !important;
+  color: #edf4fb !important;
+  border-color: #23364d !important;
+}
+
+body.isms-dark-theme .layout > main > header,
+body.isms-dark-theme .main-content > .top-header,
+body.isms-dark-theme .reports-header,
+body.isms-dark-theme .findings-header,
+body.isms-dark-theme .dashboard-topbar,
+body.isms-dark-theme .topbar {
+  background: #142338 !important;
+  color: #eef4fb !important;
+  border-color: #2b3e55 !important;
+}
+
+/* Cards, panels, tables and content surfaces across Home, Inventory,
+   Audit, Findings & CAPA, and Reports. */
+body.isms-dark-theme .card,
+body.isms-dark-theme .stat-card,
+body.isms-dark-theme .metric-card,
+body.isms-dark-theme .report-panel,
+body.isms-dark-theme .reports-toolbar,
+body.isms-dark-theme .finding-card,
+body.isms-dark-theme .summary-card,
+body.isms-dark-theme .findings-explainer,
+body.isms-dark-theme .findings-empty,
+body.isms-dark-theme .alerts-section,
+body.isms-dark-theme .alert-item,
+body.isms-dark-theme .no-alerts,
+body.isms-dark-theme .endpoint-header,
+body.isms-dark-theme .score-section,
+body.isms-dark-theme .score-card,
+body.isms-dark-theme .audit-summary,
+body.isms-dark-theme .audit-result,
+body.isms-dark-theme .checklist-section,
+body.isms-dark-theme .check-table-container,
+body.isms-dark-theme .discovered-assets,
+body.isms-dark-theme .assets-container,
+body.isms-dark-theme .asset-card,
+body.isms-dark-theme .empty-state,
+body.isms-dark-theme .loading-state,
+body.isms-dark-theme .error-state {
+  background: #17263a !important;
+  border-color: #30435b !important;
+  color: #e5edf6 !important;
+  box-shadow: 0 3px 14px rgba(0, 0, 0, .12) !important;
+}
+
+/* Nested lighter surfaces. */
+body.isms-dark-theme .split-stats div,
+body.isms-dark-theme .mini-row,
+body.isms-dark-theme .bar-track,
+body.isms-dark-theme .trend-track,
+body.isms-dark-theme .table-wrap thead,
+body.isms-dark-theme th,
+body.isms-dark-theme .check-row,
+body.isms-dark-theme .asset-row {
+  background: #1d3048 !important;
+  border-color: #344b65 !important;
+}
+
+/* Readable text on all app pages. */
+body.isms-dark-theme main h1,
+body.isms-dark-theme main h2,
+body.isms-dark-theme main h3,
+body.isms-dark-theme main h4,
+body.isms-dark-theme main strong,
+body.isms-dark-theme .metric-card strong,
+body.isms-dark-theme .summary-card strong,
+body.isms-dark-theme .split-stats strong,
+body.isms-dark-theme .panel-heading h2,
+body.isms-dark-theme .finding-heading h2 {
+  color: #f2f6fb !important;
+}
+
+body.isms-dark-theme main p,
+body.isms-dark-theme main span,
+body.isms-dark-theme main label,
+body.isms-dark-theme main small,
+body.isms-dark-theme main td,
+body.isms-dark-theme main th,
+body.isms-dark-theme .breadcrumb,
+body.isms-dark-theme .description,
+body.isms-dark-theme .report-period,
+body.isms-dark-theme .panel-heading p,
+body.isms-dark-theme .mini-row,
+body.isms-dark-theme .finding-details p,
+body.isms-dark-theme .finding-heading p {
+  color: #bdcad9 !important;
+}
+
+/* Preserve meaningful status colours. */
+body.isms-dark-theme .danger-text,
+body.isms-dark-theme .failed,
+body.isms-dark-theme .alert-details strong { color: #ff8f87 !important; }
+body.isms-dark-theme .success-text,
+body.isms-dark-theme .passed { color: #83d6a0 !important; }
+body.isms-dark-theme .warning-text { color: #f2c66d !important; }
+body.isms-dark-theme .capa-badge.open { background: #512b32 !important; color: #ffaaa3 !important; }
+body.isms-dark-theme .capa-badge.progress { background: #514122 !important; color: #f2d18a !important; }
+body.isms-dark-theme .capa-badge.resolved { background: #1e4935 !important; color: #9ce0b1 !important; }
+
+/* Form fields and report tables. */
+body.isms-dark-theme input,
+body.isms-dark-theme select,
+body.isms-dark-theme textarea {
+  background: #101d2e !important;
+  color: #edf4fb !important;
+  border-color: #40546c !important;
+}
+
+body.isms-dark-theme table,
+body.isms-dark-theme th,
+body.isms-dark-theme td {
+  border-color: #30435b !important;
+}
+
+body.isms-dark-theme th { background: #1d3048 !important; }
+body.isms-dark-theme td { color: #d3deea !important; }
+
+body.isms-dark-theme .isms-theme-toggle {
+  background: #20344c;
+  color: #f4f7fb;
+  border-color: #49617d;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+}
+
+body.isms-dark-theme .isms-theme-toggle:hover {
+  background: #2b4562;
+}
+
+@media (max-width: 650px) {
+  .isms-theme-toggle {
+    right: 12px;
+    bottom: 12px;
+    min-height: 42px;
+    padding: 0 13px;
+    font-size: 13px;
+  }
+}
+
+
+/* ================= DARK THEME SURFACE FIXES =================
+   These selectors match the actual class names used by the current
+   Home, Inventory and Audit templates. They remove the remaining
+   bright white panels in dark mode and restore readable contrast. */
+
+body.isms-dark-theme .alerts-panel,
+body.isms-dark-theme .shortcut-card,
+body.isms-dark-theme .asset-section,
+body.isms-dark-theme .asset-section-header,
+body.isms-dark-theme .table-container,
+body.isms-dark-theme .content-card,
+body.isms-dark-theme .audit-result-card,
+body.isms-dark-theme .audit-loading,
+body.isms-dark-theme .audit-not-evaluated,
+body.isms-dark-theme .score-details,
+body.isms-dark-theme .audit-summary,
+body.isms-dark-theme .checklist-section,
+body.isms-dark-theme .check-table,
+body.isms-dark-theme .check-table-container,
+body.isms-dark-theme .field-item,
+body.isms-dark-theme .field-row,
+body.isms-dark-theme .info-item,
+body.isms-dark-theme .summary-item {
+  background: #17263a !important;
+  color: #e7eef7 !important;
+  border-color: #354a63 !important;
+  box-shadow: 0 3px 14px rgba(0, 0, 0, .14) !important;
+}
+
+/* Inner audit and inventory rows should be subtly lighter than their cards. */
+body.isms-dark-theme .field-item,
+body.isms-dark-theme .field-row,
+body.isms-dark-theme .info-item,
+body.isms-dark-theme .summary-item,
+body.isms-dark-theme .check-row,
+body.isms-dark-theme .asset-section-header,
+body.isms-dark-theme .table-container thead {
+  background: #1d3048 !important;
+  border-color: #3a506b !important;
+}
+
+/* Text on the newly covered surfaces. */
+body.isms-dark-theme .asset-section h2,
+body.isms-dark-theme .asset-section h3,
+body.isms-dark-theme .asset-section-header h2,
+body.isms-dark-theme .content-card h2,
+body.isms-dark-theme .card-heading h2,
+body.isms-dark-theme .audit-result-card h2,
+body.isms-dark-theme .shortcut-copy strong,
+body.isms-dark-theme .alert-main span,
+body.isms-dark-theme .no-alerts strong,
+body.isms-dark-theme .field-item strong,
+body.isms-dark-theme .field-row strong,
+body.isms-dark-theme .info-item strong,
+body.isms-dark-theme .summary-item strong,
+body.isms-dark-theme .audit-not-evaluated strong,
+body.isms-dark-theme .audit-status strong {
+  color: #f1f5fa !important;
+}
+
+body.isms-dark-theme .asset-section p,
+body.isms-dark-theme .asset-section-header p,
+body.isms-dark-theme .content-card p,
+body.isms-dark-theme .card-heading p,
+body.isms-dark-theme .field-item span,
+body.isms-dark-theme .field-row span,
+body.isms-dark-theme .info-item span,
+body.isms-dark-theme .empty-message,
+body.isms-dark-theme .empty,
+body.isms-dark-theme .loading,
+body.isms-dark-theme .shortcut-copy small,
+body.isms-dark-theme .shortcut-arrow,
+body.isms-dark-theme .no-alerts p,
+body.isms-dark-theme .audit-not-evaluated p,
+body.isms-dark-theme .audit-status p {
+  color: #bdcad9 !important;
+}
+
+/* Accent labels and small count chips. */
+body.isms-dark-theme .asset-count,
+body.isms-dark-theme .device-state,
+body.isms-dark-theme .alert-total {
+  background: #233b55 !important;
+  color: #d6e5f4 !important;
+  border-color: #405a76 !important;
+}
+
+/* Table rows stay dark; avoid white strips from component styles. */
+body.isms-dark-theme .table-container table,
+body.isms-dark-theme .check-table table {
+  background: #17263a !important;
+  color: #dce6f1 !important;
+}
+
+body.isms-dark-theme .table-container tbody tr,
+body.isms-dark-theme .check-table tbody tr {
+  background: #17263a !important;
+}
+
+body.isms-dark-theme .table-container tbody tr:nth-child(even),
+body.isms-dark-theme .check-table tbody tr:nth-child(even) {
+  background: #1a2c42 !important;
+}
+
+body.isms-dark-theme .table-container td,
+body.isms-dark-theme .check-table td {
+  color: #d5e0ec !important;
+  border-color: #354a63 !important;
+}
+
+/* Buttons that were designed as white secondary actions. */
+body.isms-dark-theme .secondary-button,
+body.isms-dark-theme .outline-button {
+  background: #263b53 !important;
+  color: #edf4fb !important;
+  border: 1px solid #4a617b !important;
+}
+
+body.isms-dark-theme .secondary-button:hover,
+body.isms-dark-theme .outline-button:hover {
+  background: #314b67 !important;
+}
+
+/* Keep the quick-access cards and alerts visually balanced. */
+body.isms-dark-theme .shortcut-card:hover {
+  background: #1d3048 !important;
+  border-color: #5a7898 !important;
+}
+
+body.isms-dark-theme .alerts-panel {
+  border-color: #354a63 !important;
 }

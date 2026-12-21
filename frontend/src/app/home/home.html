@@ -11,7 +11,7 @@
     <div class="nav-caption">WORKSPACE</div>
     <nav class="side-nav">
       <a routerLink="/home" class="active">
-        <span class="nav-icon">⌂</span><span>Dashboard</span>
+        <span class="nav-icon">⌂</span><span>Home</span>
       </a>
       <a routerLink="/inventory">
         <span class="nav-icon">▦</span><span>Asset Inventory</span>
@@ -30,7 +30,10 @@
     <div class="sidebar-bottom">
       <div class="sidebar-note">
         <span class="live-indicator"></span>
-        <div><strong>Monitoring active</strong><small>Refreshes every 30 seconds</small></div>
+        <div>
+          <strong>Monitoring active</strong>
+          <small>Refreshes every 30 seconds</small>
+        </div>
       </div>
       <button type="button" class="logout-button" (click)="logout()">
         <span class="nav-icon">↪</span><span>Log out</span>
@@ -46,51 +49,42 @@
       </div>
       <div class="user-chip">
         <span class="user-avatar">{{ username ? username.charAt(0).toUpperCase() : 'U' }}</span>
-        <span><small>Signed in as</small><strong>{{ username }}</strong></span>
+        <span>
+          <small>Signed in as</small>
+          <strong>{{ username }}</strong>
+        </span>
       </div>
     </header>
 
     <section class="dashboard-content">
       <div class="welcome-row">
         <div>
-          <h2>Welcome!</h2>
+          <h2>Good to see you</h2>
           <p>Here's the current overview of your monitored systems.</p>
         </div>
-        <div class="refresh-label"><span class="live-indicator"></span> Live system overview</div>
+        <div class="refresh-label">
+          <span class="live-indicator"></span> Live system overview
+        </div>
       </div>
 
-      <div class="metric-grid">
-        <article class="metric-card metric-primary">
-          <div class="metric-top"><span class="metric-icon">▦</span><span class="metric-label">REGISTERED SYSTEMS</span></div>
-          <strong class="metric-value">{{ totalAssets }}</strong>
-          <span class="metric-foot">All discovered endpoints</span>
-        </article>
-        <article class="metric-card">
-          <div class="metric-top"><span class="metric-icon windows-icon">⊞</span><span class="metric-label">WINDOWS SYSTEMS</span></div>
-          <strong class="metric-value">{{ windowsAssets }}</strong>
-          <span class="metric-foot">Windows endpoints detected</span>
-        </article>
-        <article class="metric-card">
-          <div class="metric-top"><span class="metric-icon online-icon">●</span><span class="metric-label">ONLINE SYSTEMS</span></div>
-          <strong class="metric-value">{{ onlineAssets }}</strong>
-          <span class="metric-foot">Currently reporting online</span>
-        </article>
-        <article class="metric-card" [class.metric-alert-active]="getActiveAlerts().length > 0">
-          <div class="metric-top"><span class="metric-icon alert-icon">!</span><span class="metric-label">ACTIVE ALERTS</span></div>
-          <strong class="metric-value">{{ getActiveAlerts().length }}</strong>
-          <span class="metric-foot">Endpoint status notifications</span>
-        </article>
-      </div>
-
+      <!-- Security alerts -->
       <div class="section-heading">
-        <div><p class="eyebrow">CURRENT STATUS</p><h2>Security alerts</h2></div>
-        <span class="alert-total" [class.alert-total-active]="getActiveAlerts().length > 0">{{ getActiveAlerts().length }} active</span>
+        <div>
+          <p class="eyebrow">CURRENT STATUS</p>
+          <h2>Security alerts</h2>
+        </div>
+        <span class="alert-total" [class.alert-total-active]="getActiveAlerts().length > 0">
+          {{ getActiveAlerts().length }} active
+        </span>
       </div>
 
       <section class="alerts-panel">
         <div class="no-alerts" *ngIf="getActiveAlerts().length === 0">
           <span class="success-mark">✓</span>
-          <div><strong>All clear</strong><p>No active endpoint alerts have been reported.</p></div>
+          <div>
+            <strong>All clear</strong>
+            <p>No active endpoint alerts have been reported.</p>
+          </div>
         </div>
 
         <div class="alert-list" *ngIf="getActiveAlerts().length > 0">
@@ -106,30 +100,46 @@
         </div>
       </section>
 
+      <!-- Quick access workspace -->
       <div class="section-heading shortcuts-heading">
-        <div><p class="eyebrow">QUICK ACCESS</p><h2>Workspace</h2></div>
+        <div>
+          <p class="eyebrow">QUICK ACCESS</p>
+          <h2>Workspace</h2>
+        </div>
         <span class="section-hint">Go directly to a module</span>
       </div>
 
       <div class="shortcut-grid">
         <a class="shortcut-card" routerLink="/inventory">
           <span class="shortcut-icon assets-icon">▦</span>
-          <span class="shortcut-copy"><strong>Asset Inventory</strong><small>View discovered systems and endpoint details.</small></span>
+          <span class="shortcut-copy">
+            <strong>Asset Inventory</strong>
+            <small>View discovered systems and endpoint details.</small>
+          </span>
           <span class="shortcut-arrow">→</span>
         </a>
         <a class="shortcut-card" routerLink="/audit">
           <span class="shortcut-icon audit-icon">✓</span>
-          <span class="shortcut-copy"><strong>Audit Workspace</strong><small>Review endpoint checks and audit results.</small></span>
+          <span class="shortcut-copy">
+            <strong>Audit Workspace</strong>
+            <small>Review endpoint checks and audit results.</small>
+          </span>
           <span class="shortcut-arrow">→</span>
         </a>
         <a class="shortcut-card" routerLink="/findings">
           <span class="shortcut-icon findings-icon">⚑</span>
-          <span class="shortcut-copy"><strong>Findings &amp; CAPA</strong><small>Track issues, corrective and preventive actions.</small></span>
+          <span class="shortcut-copy">
+            <strong>Findings &amp; CAPA</strong>
+            <small>Track issues, corrective and preventive actions.</small>
+          </span>
           <span class="shortcut-arrow">→</span>
         </a>
         <a class="shortcut-card" routerLink="/reports">
           <span class="shortcut-icon reports-icon">▤</span>
-          <span class="shortcut-copy"><strong>Reports</strong><small>Explore system, audit and security summaries.</small></span>
+          <span class="shortcut-copy">
+            <strong>Reports</strong>
+            <small>Explore system, audit and security summaries.</small>
+          </span>
           <span class="shortcut-arrow">→</span>
         </a>
       </div>

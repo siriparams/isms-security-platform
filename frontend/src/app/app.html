@@ -1,1 +1,11 @@
 <router-outlet></router-outlet>
+
+<button
+  type="button"
+  class="isms-theme-toggle"
+  (click)="toggleTheme()"
+  [attr.aria-label]="isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'"
+  [attr.title]="isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'">
+  <span class="isms-theme-icon" aria-hidden="true">{{ isDarkTheme ? '☀' : '☾' }}</span>
+  <span>{{ isDarkTheme ? 'Light mode' : 'Dark mode' }}</span>
+</button>
