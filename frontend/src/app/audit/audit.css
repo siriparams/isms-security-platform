@@ -589,6 +589,16 @@
   font-size: 12px;
 }
 
+.score-details .score-explanation {
+  max-width: 620px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 3px solid #8ba9c4;
+  background: #f4f7fb;
+  color: #52677d;
+  line-height: 1.6;
+}
+
 .audit-status-badge {
   display: inline-block;
 
@@ -695,17 +705,18 @@
 }
 
 .check-row {
-  min-width: 900px;
+  min-width: 1180px;
 
   display: grid;
 
   grid-template-columns:
-    1.5fr
+    1.35fr
+    .9fr
     1fr
-    1fr
-    1.3fr
-    .8fr
-    .8fr;
+    1.15fr
+    .75fr
+    .65fr
+    1.7fr;
 
   gap: 15px;
 
@@ -722,6 +733,13 @@
 
 .check-row:last-child {
   border-bottom: none;
+}
+
+.check-evidence {
+  color: #52677d;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .check-header {
