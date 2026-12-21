@@ -90,3 +90,58 @@ td { color: #405a73; }
 @media (max-width: 1100px) { .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .reports-content { padding: 22px; } }
 @media (max-width: 800px) { .two-columns { grid-template-columns: 1fr; } .reports-header { padding: 20px; } .reports-user { display: none; } .reports-content { padding: 16px; } .trend-row { grid-template-columns: 80px minmax(50px, 1fr) 24px; } .trend-row small { grid-column: 2 / 4; } }
 @media (max-width: 650px) { .reports-sidebar { width: 70px; }.reports-brand { justify-content: center; padding: 16px 5px; }.reports-brand > div:last-child { display: none; }.reports-nav a, .reports-sidebar-bottom button { padding: 12px 5px; overflow: hidden; white-space: nowrap; font-size: 0; }.reports-main { margin-left: 70px; }.reports-header { padding: 16px; }.reports-header h1 { font-size: 20px; }.metric-grid { grid-template-columns: 1fr; }.reports-toolbar { align-items: stretch; }.date-filter, .report-actions { width: 100%; }.date-filter label { flex: 1; min-width: 110px; }.date-filter input { width: 100%; }.report-actions button { flex: 1; }.panel-heading { flex-direction: column; }.feature-heading label { width: 100%; }.feature-heading select { width: 100%; } }
+
+/* =====================================================
+   READABILITY UPDATE
+   Larger type across the Reports page while preserving
+   the existing layout, colours and responsive behaviour.
+   ===================================================== */
+.reports-brand strong { font-size: 15px; }
+.reports-brand span { font-size: 12px; }
+.reports-nav a, .reports-sidebar-bottom button { font-size: 15px; padding: 14px 16px; }
+.reports-header p { font-size: 14px; }
+.reports-header h1 { font-size: 30px; }
+.reports-header span, .reports-user { font-size: 14px; }
+.reports-content { font-size: 15px; }
+.date-filter label, .feature-heading label { font-size: 13px; }
+.date-filter input, .feature-heading select { min-height: 42px; font-size: 14px; padding: 9px 11px; }
+.primary-button, .light-button { min-height: 42px; padding: 10px 16px; font-size: 14px; }
+.report-period { font-size: 13px; }
+.report-error, .report-loading { font-size: 15px; padding: 17px 18px; }
+.metric-card { min-height: 126px; padding: 20px 21px; }
+.metric-card span { font-size: 14px; }
+.metric-card strong { font-size: 32px; }
+.metric-card small { font-size: 13px; line-height: 1.45; }
+.panel-heading h2 { font-size: 20px; }
+.panel-heading p { font-size: 14px; line-height: 1.45; }
+.split-stats div { padding: 14px; }
+.split-stats strong { font-size: 25px; }
+.split-stats span { font-size: 13px; }
+.mini-row { font-size: 14px; padding: 11px 3px; }
+.audit-status-list div { font-size: 14px; }
+.audit-status-list strong { font-size: 17px; }
+.check-total { font-size: 13px; }
+.check-total strong { font-size: 15px; }
+.bar-label { font-size: 14px; }
+.bar-track, .trend-track { height: 10px; }
+.small-note, .report-footnote { font-size: 12px; line-height: 1.6; }
+.trend-row { grid-template-columns: 112px minmax(70px, 1fr) 40px 140px; gap: 12px; }
+.trend-date { font-size: 13px; }
+.trend-row strong { font-size: 14px; }
+.trend-row small { font-size: 12px; }
+th, td { padding: 13px 14px; font-size: 13px; }
+.table-status { font-size: 12px; padding: 5px 9px; }
+.empty-cell, .empty-note { font-size: 13px; }
+
+@media (max-width: 800px) {
+  .reports-header h1 { font-size: 26px; }
+  .panel-heading h2 { font-size: 19px; }
+  .trend-row { grid-template-columns: 90px minmax(50px, 1fr) 30px; }
+  .trend-row small { grid-column: 2 / 4; }
+}
+
+@media (max-width: 650px) {
+  .reports-nav a, .reports-sidebar-bottom button { font-size: 0; }
+  .reports-header h1 { font-size: 23px; }
+  .metric-card strong { font-size: 29px; }
+}

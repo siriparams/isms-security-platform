@@ -1,7 +1,12 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient, HttpClientModule, HttpHeaders, HttpParams } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpClientModule,
+  HttpHeaders,
+  HttpParams
+} from '@angular/common/http';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 
 interface CountItem {
@@ -77,33 +82,49 @@ export class Reports implements OnInit {
   error = '';
   lastUpdated = '';
 
-  report: ReportsData = {
-    generated_at: '',
-    date_range: { from: null, to: null },
-    systems: { total: 0, windows: 0, linux: 0, other: 0 },
-    os_distribution: [],
-    parameter_storage: [],
-    audits: {
-      total: 0, assets_audited: 0, passed: 0, failed: 0, mixed: 0,
-      checks_passed: 0, checks_failed: 0, checks_not_assessed: 0
-    },
-    severity_alerts: [],
-    endpoint_alerts: [],
-    feature_reports: [],
-    audit_trend: [],
-    recent_audits: []
-  };
+  report: ReportsData = this.emptyReport();
 
-  constructor(private http: HttpClient, private router: Router) {}
+  constructor(
+    private http: HttpClient,
+    private router: Router,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnInit(): void {
     this.loadReports();
   }
 
+  private emptyReport(): ReportsData {
+    return {
+      generated_at: '',
+      date_range: { from: null, to: null },
+      systems: { total: 0, windows: 0, linux: 0, other: 0 },
+      os_distribution: [],
+      parameter_storage: [],
+      audits: {
+        total: 0,
+        assets_audited: 0,
+        passed: 0,
+        failed: 0,
+        mixed: 0,
+        checks_passed: 0,
+        checks_failed: 0,
+        checks_not_assessed: 0
+      },
+      severity_alerts: [],
+      endpoint_alerts: [],
+      feature_reports: [],
+      audit_trend: [],
+      recent_audits: []
+    };
+  }
+
   loadReports(): void {
     const token = localStorage.getItem('token');
     if (!token) {
+      this.loading = false;
       this.error = 'Your session is missing. Please log in again.';
+      this.cdr.detectChanges();
       this.router.navigate(['/login']);
       return;
     }
@@ -114,26 +135,56 @@ export class Reports implements OnInit {
 
     this.loading = true;
     this.error = '';
+    this.cdr.detectChanges();
+
     const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
 
-    this.http.get<ReportsData>(`${this.apiUrl}/reports/summary`, { headers, params }).subscribe({
+    this.http.get<Partial<ReportsData>>(
+      `${this.apiUrl}/reports/summary`,
+      { headers, params }
+    ).subscribe({
       next: (response) => {
-        this.report = response;
+        console.log('Reports API response received:', response);
+
+        const defaults = this.emptyReport();
+        this.report = {
+          ...defaults,
+          ...response,
+          date_range: response?.date_range ?? defaults.date_range,
+          systems: { ...defaults.systems, ...(response?.systems ?? {}) },
+          audits: { ...defaults.audits, ...(response?.audits ?? {}) },
+          os_distribution: Array.isArray(response?.os_distribution) ? response.os_distribution : [],
+          parameter_storage: Array.isArray(response?.parameter_storage) ? response.parameter_storage : [],
+          severity_alerts: Array.isArray(response?.severity_alerts) ? response.severity_alerts : [],
+          endpoint_alerts: Array.isArray(response?.endpoint_alerts) ? response.endpoint_alerts : [],
+          feature_reports: Array.isArray(response?.feature_reports) ? response.feature_reports : [],
+          audit_trend: Array.isArray(response?.audit_trend) ? response.audit_trend : [],
+          recent_audits: Array.isArray(response?.recent_audits) ? response.recent_audits : []
+        } as ReportsData;
+
         this.lastUpdated = new Date().toLocaleString();
         this.loading = false;
+        this.error = '';
+        this.cdr.detectChanges();
       },
       error: (err) => {
         console.error('Reports loading error:', err);
         this.loading = false;
+
         if (err.status === 401) {
           localStorage.removeItem('token');
           localStorage.removeItem('username');
+          this.error = 'Your session has expired. Please log in again.';
+          this.cdr.detectChanges();
           this.router.navigate(['/login']);
           return;
         }
+
         this.error = err.status === 0
           ? 'Cannot connect to Flask. Make sure the backend is running on port 5000.'
-          : (err.error?.message || err.error?.error || 'Could not load reports. Check the Flask terminal.');
+          : (err.error?.message || err.error?.error || `Could not load reports (HTTP ${err.status}). Check the Flask terminal.`);
+
+        this.cdr.detectChanges();
       }
     });
   }
@@ -155,20 +206,20 @@ export class Reports implements OnInit {
 
   get highCriticalCount(): number {
     return this.report.severity_alerts
-      .filter(item => ['HIGH', 'CRITICAL'].includes(item.label.toUpperCase()))
-      .reduce((total, item) => total + item.count, 0);
+      .filter(item => ['HIGH', 'CRITICAL'].includes(String(item.label).toUpperCase()))
+      .reduce((total, item) => total + Number(item.count || 0), 0);
   }
 
   get maxTrendCount(): number {
-    return Math.max(1, ...this.report.audit_trend.map(item => item.total_audits));
+    return Math.max(1, ...this.report.audit_trend.map(item => Number(item.total_audits || 0)));
   }
 
   get maxSeverityCount(): number {
-    return Math.max(1, ...this.report.severity_alerts.map(item => item.count));
+    return Math.max(1, ...this.report.severity_alerts.map(item => Number(item.count || 0)));
   }
 
   get maxParameterCount(): number {
-    return Math.max(1, ...this.report.parameter_storage.map(item => item.count));
+    return Math.max(1, ...this.report.parameter_storage.map(item => Number(item.count || 0)));
   }
 
   barWidth(value: number, max: number): number {
@@ -213,14 +264,27 @@ export class Reports implements OnInit {
       [],
       ['FEATURE REPORT'],
       ['Feature', 'Total checks', 'Passed', 'Failed', 'Not assessed'],
-      ...this.report.feature_reports.map(item => [item.feature, String(item.total_checks), String(item.passed), String(item.failed), String(item.not_assessed)]),
+      ...this.report.feature_reports.map(item => [
+        item.feature,
+        String(item.total_checks),
+        String(item.passed),
+        String(item.failed),
+        String(item.not_assessed)
+      ]),
       [],
       ['AUDIT TREND'],
       ['Period', 'Total audits', 'Passed audits', 'Failed audits'],
-      ...this.report.audit_trend.map(item => [item.period, String(item.total_audits), String(item.passed_audits), String(item.failed_audits)])
+      ...this.report.audit_trend.map(item => [
+        item.period,
+        String(item.total_audits),
+        String(item.passed_audits),
+        String(item.failed_audits)
+      ])
     ];
 
-    const csv = rows.map(row => row.map(value => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const csv = rows
+      .map(row => row.map(value => `"${String(value ?? '').replace(/"/g, '""')}"`).join(','))
+      .join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
