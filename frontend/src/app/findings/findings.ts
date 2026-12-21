@@ -68,62 +68,31 @@ export class Findings implements OnInit {
 
   async loadFindings(): Promise<void> {
     this.loading = true;
-    this.message = '';
-    const storageKey = 'ismsFindingsCapa';
-    let cached: Finding[] = [];
+    this.message = 'Loading saved findings...';
 
+    // IMPORTANT: render browser-saved findings and audit results first.
+    // The screen must not wait for PostgreSQL to respond before showing them.
+    const byKey = new Map<string, Finding>();
     try {
-      const rawCached = localStorage.getItem(storageKey);
-      cached = rawCached ? JSON.parse(rawCached) : [];
-      if (!Array.isArray(cached)) cached = [];
+      const rawSaved = localStorage.getItem('ismsFindingsCapa');
+      const saved = rawSaved ? JSON.parse(rawSaved) : [];
+      if (Array.isArray(saved)) {
+        for (const item of saved) {
+          if (item && item.key) {
+            byKey.set(item.key, {
+              ...item,
+              corrective_action: item.corrective_action || '',
+              preventive_action: item.preventive_action || '',
+              status: this.normalizeStatus(item.status)
+            });
+          }
+        }
+      }
     } catch (error) {
-      console.error('Could not read cached CAPA records:', error);
-      cached = [];
+      console.error('Could not read saved CAPA records:', error);
     }
 
-    // Load PostgreSQL records first. The local cache is retained as a fallback
-    // and also helps migrate CAPA entries created by the earlier prototype.
-    let saved: Finding[] = cached;
-    try {
-      const token = localStorage.getItem('token');
-      if (!token) throw new Error('Login token is missing. Please log in again.');
-      const response = await fetch(`${this.apiUrl}/capa`, {
-        method: 'GET',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (!response.ok) {
-        const details = await response.text();
-        throw new Error(details || `Server returned ${response.status}`);
-      }
-      const databaseRows = await response.json() as Finding[];
-      const merged = new Map<string, Finding>();
-      for (const item of cached) merged.set(item.key, item);
-      for (const item of (Array.isArray(databaseRows) ? databaseRows : [])) {
-        const old = merged.get(item.key);
-        merged.set(item.key, {
-          ...old,
-          ...item,
-          corrective_action: item.corrective_action || old?.corrective_action || '',
-          preventive_action: item.preventive_action || old?.preventive_action || '',
-          last_checked: item.last_checked || old?.last_checked || new Date().toISOString()
-        });
-      }
-      saved = Array.from(merged.values());
-      this.backendConnected = true;
-    } catch (error) {
-      this.backendConnected = false;
-      console.warn('CAPA database is not reachable; using local cache:', error);
-    }
-
-    const byKey = new Map<string, Finding>(
-      saved.map(item => [item.key, {
-        ...item,
-        corrective_action: item.corrective_action || '',
-        preventive_action: item.preventive_action || ''
-      }] as [string, Finding])
-    );
     const auditKeys: string[] = [];
-
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (key && /^auditResult_\d+$/.test(key)) auditKeys.push(key);
@@ -139,9 +108,9 @@ export class Findings implements OnInit {
         const auditDescription = `${audit.operating_system || ''} ${audit.audit_profile || ''} ${audit.hostname || ''}`.toLowerCase();
         const isLinux = /linux|ubuntu|debian|fedora|centos|rhel|red hat|kali|opensuse|suse|alpine/.test(auditDescription);
         if (isLinux) {
-          // Windows checks from earlier prototype audits must not create Linux CAPA records.
+          // Remove stale findings created by the earlier Windows-only rules on Linux assets.
           for (const [findingKey, finding] of byKey.entries()) {
-            if (finding.asset_id === audit.asset_id) byKey.delete(findingKey);
+            if (Number(finding.asset_id) === Number(audit.asset_id)) byKey.delete(findingKey);
           }
           continue;
         }
@@ -158,13 +127,13 @@ export class Findings implements OnInit {
               asset_id: audit.asset_id,
               hostname: audit.hostname || `Asset ${audit.asset_id}`,
               check_id: check.check_id,
-              check_name: check.check_name,
+              check_name: check.check_name || check.check_id,
               category: check.category || 'General',
               expected_value: check.expected_value || 'Not specified',
               observed_value: check.observed_value || 'Not collected',
               severity: check.severity || 'Not specified',
               evidence: check.evidence || 'The audit rule reported a failure.',
-              audit_id: audit.audit_id,
+              audit_id: audit.audit_id || '',
               last_audit_status: status,
               corrective_action: existing?.corrective_action || '',
               preventive_action: existing?.preventive_action || '',
@@ -178,16 +147,16 @@ export class Findings implements OnInit {
                 last_audit_status: 'PASS',
                 status: 'RESOLVED',
                 last_checked: now,
-                audit_id: audit.audit_id
+                audit_id: audit.audit_id || existing.audit_id
               });
             }
           } else if (existing) {
-            // Missing evidence is not proof that a previous finding is fixed.
+            // NOT ASSESSED is not proof that a previous finding has been fixed.
             byKey.set(findingKey, {
               ...existing,
               last_audit_status: status || 'NOT ASSESSED',
               last_checked: now,
-              audit_id: audit.audit_id
+              audit_id: audit.audit_id || existing.audit_id
             });
           }
         }
@@ -198,28 +167,93 @@ export class Findings implements OnInit {
 
     this.findings = Array.from(byKey.values()).sort((a, b) => {
       const order: Record<CapaStatus, number> = { OPEN: 0, IN_PROGRESS: 1, RESOLVED: 2 };
-      return order[a.status] - order[b.status] || a.hostname.localeCompare(b.hostname);
+      return order[this.normalizeStatus(a.status)] - order[this.normalizeStatus(b.status)] ||
+        (a.hostname || '').localeCompare(b.hostname || '');
     });
     this.persistLocal();
     this.loading = false;
+    this.message = this.findings.length
+      ? ''
+      : (auditKeys.length
+        ? 'There are no failed checks in the saved audit results. Run a new audit if you expected findings.'
+        : 'No saved audit results were found in this browser. Run an endpoint audit first.');
 
-    if (this.backendConnected) {
-      try {
-        await this.syncToBackend();
-      } catch (error) {
-        this.backendConnected = false;
-        this.message = 'PostgreSQL sync failed. Your current entries remain in this browser for now.';
-        console.error('Could not sync CAPA records:', error);
+    // Sync after the page has rendered. A slow/unavailable backend will not blank the page.
+    try {
+      const databaseRows = await this.fetchCapaWithTimeout();
+      this.backendConnected = true;
+      const merged = new Map<string, Finding>();
+
+      // Start with database records so saved actions from PostgreSQL are retained.
+      for (const item of databaseRows) {
+        if (item && item.key) {
+          merged.set(item.key, {
+            ...item,
+            corrective_action: item.corrective_action || '',
+            preventive_action: item.preventive_action || '',
+            status: this.normalizeStatus(item.status)
+          });
+        }
+      }
+
+      // The latest browser audit state takes precedence, while non-empty action text
+      // already saved in PostgreSQL is retained when the browser copy is blank.
+      for (const local of this.findings) {
+        const db = merged.get(local.key);
+        merged.set(local.key, {
+          ...db,
+          ...local,
+          corrective_action: local.corrective_action || db?.corrective_action || '',
+          preventive_action: local.preventive_action || db?.preventive_action || ''
+        });
+      }
+
+      this.findings = Array.from(merged.values()).sort((a, b) => {
+        const order: Record<CapaStatus, number> = { OPEN: 0, IN_PROGRESS: 1, RESOLVED: 2 };
+        return order[this.normalizeStatus(a.status)] - order[this.normalizeStatus(b.status)] ||
+          (a.hostname || '').localeCompare(b.hostname || '');
+      });
+      this.persistLocal();
+
+      // Migrate local findings to PostgreSQL and keep both copies synchronized.
+      if (this.findings.length > 0) await this.syncToBackend();
+      this.message = this.findings.length ? '' : this.message;
+    } catch (error) {
+      this.backendConnected = false;
+      console.warn('CAPA PostgreSQL sync unavailable; showing browser copy:', error);
+      if (this.findings.length > 0) {
+        this.message = 'Showing saved browser records. PostgreSQL is not responding; your existing findings are still visible.';
+      } else if (auditKeys.length) {
+        this.message = 'No failed checks were found in the saved audits. PostgreSQL could not be reached.';
+      } else {
+        this.message = 'No saved audit results were found. PostgreSQL could not be reached.';
       }
     }
+  }
 
-    if (!this.message) {
-      this.message = auditKeys.length || this.findings.length
-        ? ''
-        : 'No audit results have been generated yet. Run an endpoint audit first.';
-    }
-    if (!this.backendConnected && (auditKeys.length || this.findings.length)) {
-      this.message = 'Backend not connected: CAPA changes are currently saved only in this browser. Start Flask and refresh to sync with PostgreSQL.';
+  private normalizeStatus(value: unknown): CapaStatus {
+    const status = String(value || '').toUpperCase();
+    if (status === 'IN_PROGRESS') return 'IN_PROGRESS';
+    if (status === 'RESOLVED') return 'RESOLVED';
+    return 'OPEN';
+  }
+
+  private async fetchCapaWithTimeout(): Promise<Finding[]> {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error('Login token is missing. Please log in again.');
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await fetch(`${this.apiUrl}/capa`, {
+        method: 'GET',
+        headers: { 'Authorization': `Bearer ${token}` },
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error(`CAPA API returned HTTP ${response.status}`);
+      const data = await response.json();
+      return Array.isArray(data) ? data as Finding[] : [];
+    } finally {
+      window.clearTimeout(timeout);
     }
   }
 
@@ -252,18 +286,21 @@ export class Findings implements OnInit {
   private async syncToBackend(): Promise<void> {
     const token = localStorage.getItem('token');
     if (!token) throw new Error('Login token is missing. Please log in again.');
-
-    const response = await fetch(`${this.apiUrl}/capa`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({ findings: this.findings })
-    });
-    if (!response.ok) {
-      const details = await response.text();
-      throw new Error(details || `Server returned ${response.status}`);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await fetch(`${this.apiUrl}/capa`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ findings: this.findings }),
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error(`CAPA save API returned HTTP ${response.status}`);
+    } finally {
+      window.clearTimeout(timeout);
     }
   }
 
@@ -272,15 +309,15 @@ export class Findings implements OnInit {
   }
 
   getOpenCount(): number {
-    return this.findings.filter(item => item.status === 'OPEN').length;
+    return this.findings.filter(item => this.normalizeStatus(item.status) === 'OPEN').length;
   }
 
   getInProgressCount(): number {
-    return this.findings.filter(item => item.status === 'IN_PROGRESS').length;
+    return this.findings.filter(item => this.normalizeStatus(item.status) === 'IN_PROGRESS').length;
   }
 
   getResolvedCount(): number {
-    return this.findings.filter(item => item.status === 'RESOLVED').length;
+    return this.findings.filter(item => this.normalizeStatus(item.status) === 'RESOLVED').length;
   }
 
   logout(): void {
