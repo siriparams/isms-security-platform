@@ -1126,8 +1126,8 @@ def get_reports_summary():
         cur.execute("""
             SELECT
                 COUNT(*) AS total,
-                COUNT(*) FILTER (WHERE LOWER(COALESCE(platform, operating_system->>'Platform', operating_system->>'platform', operating_system->>'Edition', operating_system->>'ProductName', '')) LIKE '%windows%') AS windows_count,
-                COUNT(*) FILTER (WHERE LOWER(COALESCE(platform, operating_system->>'Platform', operating_system->>'platform', operating_system->>'Edition', operating_system->>'ProductName', '')) LIKE '%linux%' OR LOWER(COALESCE(platform, operating_system->>'Edition', '')) LIKE '%ubuntu%') AS linux_count
+                COUNT(*) FILTER (WHERE LOWER(COALESCE(platform, (COALESCE(NULLIF(BTRIM(operating_system::text), ''), '{}')::jsonb)->>'Platform', (COALESCE(NULLIF(BTRIM(operating_system::text), ''), '{}')::jsonb)->>'platform', (COALESCE(NULLIF(BTRIM(operating_system::text), ''), '{}')::jsonb)->>'Edition', (COALESCE(NULLIF(BTRIM(operating_system::text), ''), '{}')::jsonb)->>'ProductName', '')) LIKE '%windows%') AS windows_count,
+                COUNT(*) FILTER (WHERE LOWER(COALESCE(platform, (COALESCE(NULLIF(BTRIM(operating_system::text), ''), '{}')::jsonb)->>'Platform', (COALESCE(NULLIF(BTRIM(operating_system::text), ''), '{}')::jsonb)->>'platform', (COALESCE(NULLIF(BTRIM(operating_system::text), ''), '{}')::jsonb)->>'Edition', (COALESCE(NULLIF(BTRIM(operating_system::text), ''), '{}')::jsonb)->>'ProductName', '')) LIKE '%linux%' OR LOWER(COALESCE(platform, (COALESCE(NULLIF(BTRIM(operating_system::text), ''), '{}')::jsonb)->>'Edition', '')) LIKE '%ubuntu%') AS linux_count
             FROM assets
         """)
         system_row = cur.fetchone()
@@ -1139,10 +1139,10 @@ def get_reports_summary():
         cur.execute("""
             SELECT COALESCE(
                 NULLIF(platform, ''),
-                NULLIF(operating_system->>'Edition', ''),
-                NULLIF(operating_system->>'ProductName', ''),
-                NULLIF(operating_system->>'Caption', ''),
-                NULLIF(operating_system->>'Name', ''),
+                NULLIF((COALESCE(NULLIF(BTRIM(operating_system::text), ''), '{}')::jsonb)->>'Edition', ''),
+                NULLIF((COALESCE(NULLIF(BTRIM(operating_system::text), ''), '{}')::jsonb)->>'ProductName', ''),
+                NULLIF((COALESCE(NULLIF(BTRIM(operating_system::text), ''), '{}')::jsonb)->>'Caption', ''),
+                NULLIF((COALESCE(NULLIF(BTRIM(operating_system::text), ''), '{}')::jsonb)->>'Name', ''),
                 'Unknown'
             ) AS os_name,
             COUNT(*)
@@ -1170,8 +1170,7 @@ def get_reports_summary():
             cur.execute(f"""
                 SELECT COUNT(*) FROM assets
                 WHERE {column} IS NOT NULL
-                  AND {column} <> '{{}}'::jsonb
-                  AND {column} <> '[]'::jsonb
+                  AND BTRIM({column}::text) NOT IN ('{{}}', '[]', 'null', '')
             """)
             parameter_storage.append({"label": label, "count": int(cur.fetchone()[0] or 0)})
 
