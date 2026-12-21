@@ -173,7 +173,9 @@ export class Audit implements OnInit {
         hostname: asset.hostname || 'Unknown',
         operating_system: this.getOSName(),
         os_version: this.getOSVersion(),
-        audit_profile: 'Windows Endpoint Security Audit',
+        audit_profile: this.isLinuxEndpoint()
+          ? 'Linux Endpoint Audit - Not Assessed (Linux checks not implemented)'
+          : 'Windows Endpoint Security Audit',
         compliance_standard: 'ISMS Security Baseline',
         audit_timestamp: new Date().toISOString(),
         overall_score: score,
@@ -1158,6 +1160,17 @@ export class Audit implements OnInit {
           : 'The automatic-logon setting could not be verified. Check Windows sign-in settings manually.'
     );
 
+    // This page currently contains Windows-specific audit rules only.
+    // Never mark a Linux endpoint as failing Windows controls.
+    if (this.isLinuxEndpoint()) {
+      checks.forEach(check => {
+        check.status = 'MANUAL REVIEW';
+        check.observed_value = 'Not assessed: this is a Linux endpoint.';
+        check.evidence =
+          'Not assessed. This audit page currently implements Windows endpoint checks only; Linux-specific checks must be added before this endpoint can be evaluated.';
+      });
+    }
+
     return checks;
   }
   // =====================================================
@@ -1897,38 +1910,44 @@ export class Audit implements OnInit {
   hasSecurityProduct(
     value: any
   ): boolean {
-    if (
-      this.isMissing(value)
-    ) {
+    if (this.isMissing(value)) {
       return false;
     }
-    // The current Windows agent reports Antivirus_EDR as an
-    // object such as:
-    // {
-    //   DisplayName: 'Windows Defender',
-    //   ProductState: 397568,
-    //   PathToSignedProductExe: 'windowsdefender://'
-    // }
-    if (
-      typeof value === 'object' &&
-      !Array.isArray(value)
-    ) {
-      const displayName =
-        this.findValue(
-          value,
-          [
-            'DisplayName',
-            'displayName',
-            'Name',
-            'name'
-          ]
-        );
-      return !this.isMissing(displayName);
+
+    const looksLikeProductName = (candidate: any): boolean => {
+      if (candidate === null || candidate === undefined) {
+        return false;
+      }
+      const name = String(candidate).trim().toLowerCase();
+      return name.length > 0 && name !== 'not collected' && name !== 'unknown';
+    };
+
+    // The Windows agent can return Antivirus_EDR as an array of product objects.
+    if (Array.isArray(value)) {
+      return value.some((item: any) => {
+        if (typeof item === 'string') {
+          return looksLikeProductName(item);
+        }
+        if (item && typeof item === 'object') {
+          const displayName = this.findValue(item, [
+            'DisplayName', 'displayName', 'Name', 'name',
+            'ProductName', 'productName'
+          ]);
+          return looksLikeProductName(displayName);
+        }
+        return false;
+      });
     }
-    const text =
-      String(value)
-        .trim()
-        .toLowerCase();
+
+    if (typeof value === 'object') {
+      const displayName = this.findValue(value, [
+        'DisplayName', 'displayName', 'Name', 'name',
+        'ProductName', 'productName'
+      ]);
+      return looksLikeProductName(displayName);
+    }
+
+    const text = String(value).trim().toLowerCase();
     return (
       text.includes('defender') ||
       text.includes('antivirus') ||
@@ -1936,6 +1955,23 @@ export class Audit implements OnInit {
       text.includes('endpoint') ||
       text.includes('security')
     );
+  }
+  // =====================================================
+  // PLATFORM DETECTION
+  // =====================================================
+  isLinuxEndpoint(): boolean {
+    const details = [
+      this.getOSName(),
+      this.getPlatform(),
+      this.asset?.hostname,
+      this.asset?.operating_system,
+      this.asset?.platform
+    ].map(value => {
+      if (value === null || value === undefined) return '';
+      return typeof value === 'string' ? value : JSON.stringify(value);
+    }).join(' ').toLowerCase();
+
+    return /linux|ubuntu|debian|fedora|centos|rhel|red hat|kali|opensuse|suse|alpine/.test(details);
   }
   isUpdateCurrent(
     value: any

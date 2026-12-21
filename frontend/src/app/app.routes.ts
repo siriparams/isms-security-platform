@@ -4,6 +4,7 @@ import { Login } from './login/login';
 import { Home } from './home/home';
 import { Inventory } from './inventory/inventory';
 import { Audit } from './audit/audit';
+import { Findings } from './findings/findings';
 
 
 export const routes: Routes = [
@@ -56,6 +57,16 @@ export const routes: Routes = [
   {
     path: 'audit',
     component: Audit
+  },
+
+
+  // =====================================================
+  // FINDINGS & CAPA
+  // =====================================================
+
+  {
+    path: 'findings',
+    component: Findings
   },
 
 

@@ -385,53 +385,27 @@
           *ngIf="!auditLoading && auditResult">
 
 
-          <!-- SCORE -->
+          <!-- AUDIT STATUS (no percentage score) -->
 
-          <div class="score-section">
+          <div class="audit-status-section">
 
-            <div class="score-circle">
-
-              <span>
-                {{ auditResult.overall_score }}
-              </span>
-
-              <small>
-                / 100
-              </small>
-
-            </div>
-
-            <div class="score-details">
-
-              <h3>
-                Overall Score
-              </h3>
-
-              <div
+            <div>
+              <h3>Audit Status</h3>
+              <span
                 class="audit-status-badge"
                 [class.failed]="auditResult.status === 'FAILED'"
-                [class.passed]="auditResult.status === 'PASSED'">
-
+                [class.passed]="auditResult.status === 'PASSED'"
+                [class.review]="auditResult.status === 'NEEDS REVIEW'">
                 {{ auditResult.status }}
-
-              </div>
-
-              <p>
-                Audit ID:
-                {{ auditResult.audit_id }}
-              </p>
-
-              <p>
-                Audit Time:
-                {{ auditResult.audit_timestamp }}
-              </p>
-
-              <p class="score-explanation">
-                Score = Passed checks ÷ (Passed + Failed checks) × 100.
-                Manual Review checks are excluded until sufficient evidence is collected.
-              </p>
-
+              </span>
+              <p>Audit ID: {{ auditResult.audit_id }}</p>
+              <p>Audit Time: {{ auditResult.audit_timestamp | date:'medium' }}</p>
             </div>
+
+            <p class="audit-status-help">
+              PASS means the requirement is met. FAIL means the collected evidence does not meet the requirement.
+              NOT ASSESSED means there is not enough evidence to decide.
+            </p>
 
           </div>
 
@@ -528,7 +502,7 @@
                 </span>
 
                 <span>
-                  Reason / Evidence
+                  Why / Evidence
                 </span>
 
               </div>
@@ -571,7 +545,7 @@
                       check.status?.toUpperCase() === 'FAILED'
                     ">
 
-                    {{ check.status }}
+                    {{ check.status?.toUpperCase() === 'MANUAL REVIEW' ? 'NOT ASSESSED' : check.status }}
 
                   </span>
 
@@ -582,7 +556,7 @@
                 </span>
 
                 <span class="check-evidence">
-                  {{ check.evidence || 'No additional explanation was provided by the audit rule.' }}
+                  {{ check.evidence || 'No additional explanation was provided by this audit rule.' }}
                 </span>
 
               </div>

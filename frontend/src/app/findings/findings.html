@@ -1,0 +1,100 @@
+<div class="findings-shell">
+  <aside class="findings-sidebar">
+    <div class="findings-brand">
+      <div class="findings-logo">ISMS</div>
+      <div><strong>Information Security</strong><span>Management & Reporting</span></div>
+    </div>
+
+    <nav class="findings-nav">
+      <a routerLink="/home" routerLinkActive="active">Home</a>
+      <a routerLink="/inventory" routerLinkActive="active">Asset Inventory</a>
+      <a routerLink="/audit" routerLinkActive="active">Audit</a>
+      <a routerLink="/findings" routerLinkActive="active">Findings & CAPA</a>
+    </nav>
+
+    <div class="findings-sidebar-bottom">
+      <button type="button" (click)="logout()">Logout</button>
+    </div>
+  </aside>
+
+  <main class="findings-main">
+    <header class="findings-header">
+      <div>
+        <p>Security Operations / Findings & CAPA</p>
+        <h1>Findings & CAPA</h1>
+        <span>Review failed audit checks and record the corrective action.</span>
+      </div>
+      <div class="findings-user">Welcome, {{ username }}</div>
+    </header>
+
+    <section class="findings-content">
+      <div class="findings-summary">
+        <div class="summary-card"><span>Open</span><strong>{{ getOpenCount() }}</strong></div>
+        <div class="summary-card in-progress"><span>In Progress</span><strong>{{ getInProgressCount() }}</strong></div>
+        <div class="summary-card resolved"><span>Resolved</span><strong>{{ getResolvedCount() }}</strong></div>
+      </div>
+
+      <p class="findings-explainer">
+        Only FAIL results create findings. PASS results close an existing finding after the next audit.
+        NOT ASSESSED results stay out of Findings until evidence confirms a failure.
+      </p>
+
+      <div class="findings-message" *ngIf="message">{{ message }}</div>
+      <div class="findings-empty" *ngIf="!loading && findings.length === 0">
+        <h2>No findings yet</h2>
+        <p>{{ message || 'There are no failed checks in the latest saved audits.' }}</p>
+        <a routerLink="/inventory">Go to Asset Inventory</a>
+      </div>
+
+      <article class="finding-card" *ngFor="let finding of findings">
+        <div class="finding-heading">
+          <div>
+            <span class="finding-id">{{ finding.check_id }}</span>
+            <h2>{{ finding.check_name }}</h2>
+            <p>{{ finding.hostname }} · Asset {{ finding.asset_id }} · {{ finding.category }}</p>
+          </div>
+          <div class="finding-badges">
+            <span class="severity-badge">{{ finding.severity }}</span>
+            <span class="capa-badge" [class.open]="finding.status === 'OPEN'"
+                  [class.progress]="finding.status === 'IN_PROGRESS'"
+                  [class.resolved]="finding.status === 'RESOLVED'">
+              {{ finding.status.replace('_', ' ') }}
+            </span>
+          </div>
+        </div>
+
+        <div class="finding-details">
+          <div><label>Why it failed</label><p>{{ finding.evidence }}</p></div>
+          <div><label>Expected</label><p>{{ finding.expected_value }}</p></div>
+          <div><label>Observed</label><p>{{ finding.observed_value }}</p></div>
+        </div>
+
+        <div class="capa-editor" *ngIf="finding.status !== 'RESOLVED'">
+          <label [for]="'action-' + finding.key">Corrective action / action taken</label>
+          <textarea [id]="'action-' + finding.key" rows="3"
+                    [(ngModel)]="finding.corrective_action"
+                    [ngModelOptions]="{standalone: true}"
+                    placeholder="Describe what will be done to fix this issue..."></textarea>
+          <div class="capa-controls">
+            <label [for]="'status-' + finding.key">CAPA status</label>
+            <select [id]="'status-' + finding.key" [(ngModel)]="finding.status"
+                    [ngModelOptions]="{standalone: true}">
+              <option value="OPEN">Open</option>
+              <option value="IN_PROGRESS">In Progress</option>
+            </select>
+            <button type="button" (click)="saveCapa(finding)">Save CAPA</button>
+          </div>
+        </div>
+
+        <div class="resolved-note" *ngIf="finding.status === 'RESOLVED'">
+          <strong>Resolved by re-audit.</strong>
+          The latest audit passed this check. Last checked: {{ finding.last_checked | date:'medium' }}
+        </div>
+      </article>
+
+      <p class="storage-note" *ngIf="findings.length > 0">
+        Prototype note: CAPA entries are saved in this browser's local storage. They are not yet stored in PostgreSQL.
+      </p>
+    </section>
+  </main>
+</div>

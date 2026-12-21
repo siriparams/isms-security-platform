@@ -523,108 +523,58 @@
 
 
 /* =========================================================
-   SCORE
+   AUDIT STATUS (simple PASS / FAIL / REVIEW)
    ========================================================= */
 
-.score-section {
-  padding: 25px;
-
+.audit-status-section {
+  padding: 22px 25px;
   display: flex;
-
   align-items: center;
-
-  gap: 30px;
-
+  justify-content: space-between;
+  gap: 24px;
   border-bottom: 1px solid #e1e8ef;
 }
 
-.score-circle {
-  width: 150px;
-  height: 150px;
-
-  border-radius: 50%;
-
-  background: #eef5fb;
-
-  border: 12px solid #dbe7f1;
-
-  display: flex;
-
-  flex-direction: column;
-
-  align-items: center;
-
-  justify-content: center;
-
-  flex-shrink: 0;
-}
-
-.score-circle span {
-  color: #143c63;
-
-  font-size: 35px;
-
-  font-weight: 700;
-}
-
-.score-circle small {
-  color: #718096;
-
-  font-size: 13px;
-}
-
-.score-details h3 {
-  margin: 0 0 12px;
-
+.audit-status-section h3 {
+  margin: 0 0 10px;
   color: #172b43;
-
   font-size: 18px;
 }
 
-.score-details p {
-  margin: 8px 0;
-
+.audit-status-section p {
+  margin: 8px 0 0;
   color: #718096;
-
   font-size: 12px;
 }
 
-.score-details .score-explanation {
-  max-width: 620px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-left: 3px solid #8ba9c4;
-  background: #f4f7fb;
-  color: #52677d;
+.audit-status-help {
+  max-width: 560px;
   line-height: 1.6;
 }
 
 .audit-status-badge {
   display: inline-block;
-
   padding: 6px 13px;
-
   border-radius: 20px;
-
   font-size: 12px;
-
   font-weight: 700;
-
   background: #e7eef5;
-
   color: #40556b;
 }
 
 .audit-status-badge.failed {
   background: #ffe7e4;
-
   color: #b52f25;
 }
 
 .audit-status-badge.passed {
   background: #e4f5e9;
-
   color: #24743c;
+}
+
+.audit-status-badge.review {
+  background: #fff4d8;
+  color: #8a6200;
 }
 
 
@@ -636,7 +586,7 @@
   display: grid;
 
   grid-template-columns:
-    repeat(3, 1fr);
+    repeat(4, minmax(0, 1fr));
 
   border-bottom: 1px solid #e1e8ef;
 }
@@ -677,6 +627,10 @@
   color: #b52f25;
 }
 
+.summary-item.manual strong {
+  color: #8a6200;
+}
+
 
 /* =========================================================
    CHECKLIST
@@ -710,10 +664,10 @@
   display: grid;
 
   grid-template-columns:
-    1.35fr
-    .9fr
+    1.25fr
+    .85fr
     1fr
-    1.15fr
+    1.1fr
     .75fr
     .65fr
     1.7fr;
@@ -880,9 +834,8 @@
     grid-template-columns: 1fr;
   }
 
-  .score-section {
+  .audit-status-section {
     align-items: flex-start;
-
     flex-direction: column;
   }
 
@@ -927,7 +880,7 @@
   }
 
   .audit-summary {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
   }
 
   .summary-item {
